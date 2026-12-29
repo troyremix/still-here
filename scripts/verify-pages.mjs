@@ -7,6 +7,7 @@ import { chromium, webkit } from '@playwright/test'
 
 const base = new URL(process.env.PAGES_URL || 'https://troyremix.github.io/still-here/')
 const dist = fileURLToPath(new URL('../dist-pages/', import.meta.url))
+const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const demo = fileURLToPath(new URL('../docs/examples/Still-Here-Four-Seasons.zip', import.meta.url))
 assert(
   base.protocol === 'https:' &&
@@ -75,6 +76,9 @@ async function checkBrowser(engine) {
     await slider.press('End')
     assert.equal(await slider.inputValue(), '100')
     await tap('设置')
+    const label = await page.locator('.attribution').innerText()
+    assert(label.trim().endsWith('v' + version), '离线重开的应用版本与本次发布不一致。' + label)
+    console.log(engine.name() + ' 离线重开版本 v' + version)
     await tap('从备份恢复')
     const chooser = page.waitForEvent('filechooser')
     await tap('选择备份文件')

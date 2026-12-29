@@ -93,6 +93,14 @@ async function snapshot() {
     db.close()
   }
 }
+// The same screens can exist in both versions. Check the module actually
+// selected by the browser, including the offline navigation after upgrade.
+async function checkEntry(page, updated) {
+  const src = await page.locator('script[type="module"][src]').getAttribute('src')
+  const index = file(updated, 'index.html')
+  assert(src && index.includes('src="' + src + '"'), '浏览器载入了其他版本的应用入口。' + src)
+  return src
+}
 async function verify(engine) {
   current = false
   const browser = await engine.launch({
@@ -112,6 +120,7 @@ async function verify(engine) {
     const old = await context.newPage()
     const tap = (name) => old.getByRole('button', { name, exact: true }).first().click()
     await old.goto(base)
+    const oldEntry = await checkEntry(old, false)
     await old.waitForFunction(() => !!navigator.serviceWorker.controller)
     await tap('设置')
     await tap('从备份恢复')
@@ -145,16 +154,14 @@ async function verify(engine) {
       return registration?.active?.state === 'activated' && !registration.waiting && !registration.installing
     }, base)
     await app.goto(link)
-    console.log(
-      engine.name() +
-        ' 已载入 ' +
-        (await app.evaluate(() => Array.from(document.scripts, (s) => s.src.split('/').pop()).join(', '))),
-    )
+    const newEntry = await checkEntry(app, true)
+    console.log(engine.name() + ' 已核对入口 ' + oldEntry + ' → ' + newEntry)
     await app.locator('.album-image img').waitFor()
     await app.locator('.contact-strip img').first().waitFor()
     await app.waitForFunction(() => !!navigator.serviceWorker.controller)
     await context.setOffline(true)
     await app.reload()
+    await checkEntry(app, true)
     await app.locator('.album-image img').waitFor()
     await app.waitForFunction(() => document.querySelectorAll('.contact-strip img').length === 4)
     assert.deepEqual(await app.evaluate(snapshot), before)
