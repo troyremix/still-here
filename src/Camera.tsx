@@ -127,6 +127,7 @@ export function CameraView({
     alternatives,
     select,
     fallback: changedLens,
+    recovering,
   } = useCamera(start)
   const [refId, setRef] = useState(referenceId || book?.baseId)
   const base = collection && (collection.frames.find((f) => f.id === refId) || reference(collection))
@@ -442,8 +443,8 @@ export function CameraView({
           )}
           {status === 'loading' && (
             <div className="camera-info">
-              <Busy label="正在开启相机…" />
-              <p>请允许相机权限，照片仅保存在本机。</p>
+              <Busy label={recovering ? '正在恢复取景…' : '正在开启相机…'} />
+              {!recovering && <p>请允许相机权限，照片仅保存在本机。</p>}
               {busyLong && (
                 <>
                   <button className="btn secondary" onClick={importPhoto}>

@@ -45,6 +45,7 @@ test('reference and grid stay out of saved photo, local markers and opacity pers
         c.height = 480
         const ctx = c.getContext('2d')!
         const stream = c.captureStream(15)
+        const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
         const timer = setInterval(() => {
           if (!stream.active) {
             clearInterval(timer)
@@ -52,6 +53,7 @@ test('reference and grid stay out of saved photo, local markers and opacity pers
           }
           ctx.fillStyle = '#2372bc'
           ctx.fillRect(0, 0, 640, 480)
+          track.requestFrame?.()
         }, 60)
         return stream
       },

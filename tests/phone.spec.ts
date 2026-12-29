@@ -374,6 +374,77 @@ test('marking loupe lets a finger move, cancel or remove an anchor without editi
   await expect(marker).toHaveCount(2)
 })
 
+test('a one-frame preview reconnects the same stream before the shutter becomes available', async ({
+  page: p,
+}) => {
+  await videoFixture(p)
+  const stats = await p.evaluateHandle(() => {
+    const state = { bindings: [] as MediaStream[], requested: 0, readyTooSoon: false }
+    const source = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject')!
+    Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+      ...source,
+      set(stream: MediaStream | null) {
+        if (stream) state.bindings.push(stream)
+        source.set!.call(this, stream)
+      },
+    })
+    const request = HTMLVideoElement.prototype.requestVideoFrameCallback
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
+      // Deliver exactly one frame on the original binding. The stream stays live.
+      if (state.bindings.length === 1 && ++state.requested > 1) return 2147483647
+      return request.call(this, callback)
+    }
+    new MutationObserver(() => {
+      if (state.bindings.length === 1 && document.querySelector('.shutter:enabled')) state.readyTooSoon = true
+    }).observe(document.body, { attributes: true, childList: true, subtree: true })
+    return state
+  })
+  await tap(p, '开始拍摄')
+  await expect(button(p, '拍摄')).toBeEnabled()
+  expect(
+    await stats.evaluate((s) => [
+      s.bindings.length,
+      s.bindings[0] === s.bindings[1],
+      s.requested,
+      s.readyTooSoon,
+    ]),
+  ).toEqual([2, true, 2, false])
+  expect(await p.evaluate(() => window.scene.requests)).toEqual(['test-wide'])
+  await tap(p, '关闭相机')
+  await expect.poll(() => stats.evaluate((s) => s.bindings[0].active)).toBe(false)
+})
+
+test('a temporary zero video size after rotation waits for a fresh frame on the same track', async ({
+  page: p,
+}) => {
+  await videoFixture(p)
+  await tap(p, '开始拍摄')
+  const shutter = button(p, '拍摄')
+  const video = p.locator('.viewfinder video')
+  await expect(shutter).toBeEnabled()
+  const track = await video.evaluateHandle(
+    (v: HTMLVideoElement) => (v.srcObject as MediaStream).getVideoTracks()[0],
+  )
+  await video.evaluate((v: HTMLVideoElement) => {
+    // Model a slow format switch. The media element temporarily loses its
+    // dimensions without another playing, resize or unmute notification.
+    Object.defineProperty(v, 'videoWidth', { configurable: true, value: 0 })
+    v.dispatchEvent(new Event('resize'))
+  })
+  await expect(shutter).toBeDisabled()
+  await expect(p.locator('.camera-info')).toContainText('正在恢复取景')
+  await expect(p.locator('.camera-info')).not.toContainText('允许相机权限')
+  await video.evaluate(async (v) => {
+    await new Promise((resolve) => setTimeout(resolve, 360))
+    Reflect.deleteProperty(v, 'videoWidth')
+  })
+  await expect(shutter).toBeEnabled({ timeout: 4000 })
+  expect(await track.evaluate((t) => t.readyState)).toBe('live')
+  expect(await p.evaluate(() => window.scene.requests)).toEqual(['test-wide'])
+  await tap(p, '拍摄')
+  await expect(p.locator('.edit-image img')).toBeVisible()
+})
+
 test('a frozen presentation clock drops the live guidance and cancels timed capture even on a live track', async ({
   page: p,
 }) => {

@@ -9,6 +9,7 @@ interface StreamState {
   actual?: CameraChoice
   alternatives?: { id: string; label: string }[]
   fallback?: boolean
+  recovering?: boolean
 }
 
 const cameraKey = (id: string) => 'still-here.camera.' + id
@@ -170,6 +171,10 @@ export function useCamera(initial: CameraChoice) {
         const actual = { facing, deviceId: settings.deviceId }
         const fallback = !!(choice.deviceId && choice.deviceId !== settings.deviceId)
         let ready = false
+        let primed = false
+        let rebound = false
+        let size = ''
+        const dimensions = () => target.videoWidth + ' × ' + target.videoHeight
         function guard(delay: number) {
           clearTimeout(timeout)
           timeout = window.setTimeout(() => {
@@ -183,16 +188,37 @@ export function useCamera(initial: CameraChoice) {
           if (frame) target.cancelVideoFrameCallback?.(frame)
           frame = 0
           ready = false
-          set({ status: 'loading' })
+          primed = false
+          set({ status: 'loading', recovering: true, actual, fallback })
           guard(4500)
+        }
+        // A live stream can temporarily have no dimensions during rotation.
+        // A second resize or playing event isn't guaranteed. Keep the original
+        // guard deadline and wait for an actual frame before enabling capture.
+        function available() {
+          if (!current()) return false
+          if (playable(target)) return true
+          if (track.readyState === 'live' && !track.muted && !target.paused) {
+            if (ready) suspend()
+            clearTimeout(probe)
+            probe = window.setTimeout(waitFrame, 120)
+          }
+          return false
         }
         function mark() {
           frame = 0
-          if (!current() || !playable(target)) return
+          clearTimeout(probe)
+          if (!available()) return
+          // A stalled stream can show one frame and keep its clock running.
+          // Confirm a second presentation before allowing a shot.
+          if (!primed && typeof target.requestVideoFrameCallback === 'function') {
+            primed = true
+            waitFrame()
+            return
+          }
           clearTimeout(timeout)
           if (typeof target.requestVideoFrameCallback === 'function') {
             recentFrames.set(target, performance.now())
-            clearTimeout(probe)
             probe = window.setTimeout(waitFrame, 110)
             timeout = window.setTimeout(() => {
               if (!current()) return
@@ -202,7 +228,7 @@ export function useCamera(initial: CameraChoice) {
           }
           if (ready) return
           ready = true
-          const size = target.videoWidth + ' × ' + target.videoHeight
+          size = dimensions()
           set({ status: 'ready', actual, size, fallback })
           // Only enumerate after permission. Safari may expose a single
           // camera or leave device labels empty. In both cases flip works.
@@ -220,9 +246,33 @@ export function useCamera(initial: CameraChoice) {
           }
         }
         function waitFrame() {
-          if (!current() || frame || !playable(target)) return
-          if (target.requestVideoFrameCallback) frame = target.requestVideoFrameCallback(mark)
-          else mark()
+          if (frame || !available()) return
+          if (!target.requestVideoFrameCallback) return mark()
+          const request = target.requestVideoFrameCallback(() => {
+            if (current() && frame === request) mark()
+          })
+          frame = request
+          // One recovery per stream, with no new permission request, capture
+          // track, or extension of the original timeout. A permanent freeze
+          // still cancels the countdown and ends at the manual retry screen.
+          if (!ready && !rebound) {
+            clearTimeout(probe)
+            probe = window.setTimeout(() => {
+              if (!current() || frame !== request || track.muted || track.readyState !== 'live') return
+              rebound = true
+              primed = false
+              frame = 0
+              target.cancelVideoFrameCallback?.(request)
+              set({ status: 'loading', recovering: true, actual, fallback })
+              try {
+                target.srcObject = null
+                target.srcObject = camera
+                resume()
+              } catch {
+                interrupt()
+              }
+            }, 1050)
+          }
         }
         const resume = () => {
           if (!current() || track.muted) return
@@ -246,7 +296,7 @@ export function useCamera(initial: CameraChoice) {
           }
         }
         target.onresize = () => {
-          if (!current() || !ready) return
+          if (!current() || !ready || (playable(target) && size === dimensions())) return
           suspend()
           clearTimeout(resize)
           resize = window.setTimeout(waitFrame, 90)
