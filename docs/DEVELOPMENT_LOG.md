@@ -190,6 +190,25 @@ GitHub 在 17:09 UTC 报告构建成功。HTTPS 已启用，正式首页返回 2
 
 1.1 与 1.1.1 都有缩略图带，仅靠出现的界面难以分辨旧缓存。[升级检查](../scripts/verify-upgrade.mjs)现在读取旧版、更新后和离线重开时浏览器选用的入口脚本，逐一核对对应构建的 `index.html`。[正式站检查](../scripts/verify-pages.mjs)还会在离线重开的「设置」页核对版本号。用户可以通过同一个入口确认更新是否生效。
 
+## 2026-12-29 · 1.1.1 发布复核
+
+[线上入口](https://troyremix.github.io/still-here/) · [源码与计划 3d94d3e](https://github.com/troyremix/still-here/commit/3d94d3e) · [发布 68a00bb](https://github.com/troyremix/still-here/commit/68a00bb5d9370451d899b893716687067d8cbaaf) · [GitHub Pages 构建记录](https://github.com/troyremix/still-here/actions/runs/52579116634)
+
+GitHub 于 17:51 UTC 报告构建完成。网址、数据库和单本 ZIP 格式不变。用户可在「设置」底部确认 `v1.1.1`。更新前先保存草稿，联网打开应用后关闭全部旧页面与主屏幕 App，再从原入口打开。请勿清除网站数据。
+
+| 验证 | 结果 |
+| --- | --- |
+| 根目录与 Pages | `npm test` 和 `PAGES_BASE_PATH=/still-here/ npm test` 各通过 62 / 62 项，每组 Chromium、WebKit 各 31 项 |
+| 两条升级路径 | `npm run verify:upgrade -- 5b5b5ec` 和 `npm run verify:upgrade -- 041093c` 分别从 1.0 和 1.1 升级。两个浏览器均从原入口载入 `index-bNP_k7Jr.js`，断网重开仍为同一入口。旧书、参考点、原片与预览核对一致 |
+| 独立构建 | 从 `3d94d3e` 单独解包，`npm ci`、`npm run check`、两种构建均通过。根目录和项目路径的输出与各自测试使用的 26 个文件逐字节一致。两份离线清单均有 20 个独立条目 |
+| 依赖检查 | `npm audit`、`npm audit --omit=dev` 各报告 0 条漏洞 |
+| 远端文件 | GitHub 对应提交中的 78 个项目文件与本地一致。`gh-pages` 含 26 个发布文件和 `.nojekyll`。HTTPS 首页返回 200，`npm run verify:pages` 核对所有 26 个线上文件，内容均一致 |
+| 正式网址 | Chromium 和 WebKit 均在新会话中安装缓存、断网重开，确认设置显示 `v1.1.1`。拖动样片、恢复四季书、检查局部残影和轮廓，用虚拟相机拍摄并保存第 5 张，生成对照页 |
+
+第一次线上核验时，命令行对所有文件的比对已通过，临时 Chromium 的默认证书库未信任测试环境的网络代理。改回已配置信任该环境证书的隔离测试目录后，两种浏览器均通过。全程保留 HTTPS 证书校验，应用和站点配置没有变化。GitHub 提供的 Pages 构建仍有 `actions/upload-artifact@v4` 的 Node.js 运行时提示，发布成功。
+
+使用了隔离的测试数据和模拟触屏视口。尚未接入真实 iPhone。实际多镜头视野、系统中断、旁白朗读、HEIC 与系统分享等项目仍在[真机验收表](DEVICE_QA.md)中。
+
 ## 后续记录模板
 
 每次涉及用户数据、构图、浏览器兼容或发布行为的修改，新增一个有日期的记录，并标注是否完成真机测试。
