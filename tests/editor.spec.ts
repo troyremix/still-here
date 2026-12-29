@@ -86,6 +86,9 @@ test('phone and desktop layouts keep the main actions on screen without horizont
   page: p,
 }) => {
   await p.goto('/')
+  // The app first opens IndexedDB to decide between the cover and the shelf.
+  const actions = p.locator('.welcome .start-actions')
+  await expect(actions).toBeVisible()
   await p.evaluate(() => document.fonts.ready)
   for (const [width, height] of [
     [320, 568],
@@ -101,8 +104,8 @@ test('phone and desktop layouts keep the main actions on screen without horizont
     [1920, 1080],
   ]) {
     await p.setViewportSize({ width, height })
-    const dims = await p.evaluate(() => {
-      const r = document.querySelector('.start-actions')!.getBoundingClientRect()
+    const dims = await actions.evaluate((el) => {
+      const r = el.getBoundingClientRect()
       return {
         horizontal: document.documentElement.scrollWidth - window.innerWidth,
         under: r.bottom - window.innerHeight,
