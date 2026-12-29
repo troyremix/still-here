@@ -281,7 +281,6 @@ export function CameraView({
   const fallback = status !== 'loading' && !ready ? messages[status] : undefined
   const importPhoto = () => app.importPhoto(book, topic, base?.id)
   const today = localTime()
-  const refLabel = base?.id === book?.baseId ? '基准照' : base?.at.slice(5, 10).replace('-', '.')
   const local = mode === 'local' && book?.anchors.length && !see
   const ratioName = ratio > 1 ? '4:3' : '3:4'
   const lensName = front ? '前置' : '后置'
@@ -314,7 +313,7 @@ export function CameraView({
           {base ? (
             <button
               className="reference-link"
-              aria-label={refLabel}
+              aria-haspopup="dialog"
               disabled={frozen}
               onClick={() => {
                 clearPeek()
@@ -533,7 +532,7 @@ export function CameraView({
                 {[3 / 4, 4 / 3].map((n) => (
                   <button
                     key={n}
-                    aria-label={n < 1 ? '竖幅' : '横幅'}
+                    aria-label={n < 1 ? '3:4 竖幅' : '4:3 横幅'}
                     disabled={frozen}
                     aria-pressed={n === ratio}
                     onClick={() => chooseRatio(n)}

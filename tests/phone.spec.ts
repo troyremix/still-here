@@ -261,11 +261,11 @@ test('controls stay within portrait and landscape safe areas, and a selected rat
   await tap(p, '开始拍摄')
   await expect(button(p, '拍摄')).toBeEnabled()
   await p.setViewportSize({ width: 844, height: 390 })
-  await expect(button(p, '横幅')).toHaveAttribute('aria-pressed', 'true')
-  await tap(p, '竖幅')
+  await expect(button(p, '4:3 横幅')).toHaveAttribute('aria-pressed', 'true')
+  await tap(p, '3:4 竖幅')
   await p.setViewportSize({ width: 390, height: 844 })
   await p.setViewportSize({ width: 844, height: 390 })
-  await expect(button(p, '竖幅')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, '3:4 竖幅')).toHaveAttribute('aria-pressed', 'true')
   await tap(p, '关闭相机')
   await example(p)
   await tap(p, '再拍一张')
@@ -374,42 +374,61 @@ test('marking loupe lets a finger move, cancel or remove an anchor without editi
   await expect(marker).toHaveCount(2)
 })
 
-test('a one-frame preview reconnects the same stream before the shutter becomes available', async ({
+test('a one-frame preview can recover twice on the same stream before enabling the shutter', async ({
   page: p,
+  browserName,
 }) => {
-  await videoFixture(p)
+  if (browserName === 'webkit') await p.context().grantPermissions(['camera'])
+  await p.goto('./')
   const stats = await p.evaluateHandle(() => {
-    const state = { bindings: [] as MediaStream[], requested: 0, readyTooSoon: false }
+    const state = { bindings: [] as MediaStream[], frames: [] as number[], opens: 0, readyTooSoon: false }
+    const open = MediaDevices.prototype.getUserMedia
+    MediaDevices.prototype.getUserMedia = function (constraints) {
+      state.opens++
+      return open.call(this, constraints)
+    }
     const source = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject')!
     Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
       ...source,
       set(stream: MediaStream | null) {
-        if (stream) state.bindings.push(stream)
+        if (stream) {
+          state.bindings.push(stream)
+          state.frames.push(0)
+        }
         source.set!.call(this, stream)
       },
     })
     const request = HTMLVideoElement.prototype.requestVideoFrameCallback
     HTMLVideoElement.prototype.requestVideoFrameCallback = function (callback) {
-      // Deliver exactly one frame on the original binding. The stream stays live.
-      if (state.bindings.length === 1 && ++state.requested > 1) return 2147483647
-      return request.call(this, callback)
+      // Deliver just one real presentation on both the original and first
+      // recovery binding. The virtual camera and its playback clock stay live.
+      const index = state.bindings.length - 1
+      if (index < 2 && state.frames[index] === 1) return 2147483647
+      return request.call(this, (now, metadata) => {
+        state.frames[index]++
+        callback(now, metadata)
+      })
     }
     new MutationObserver(() => {
-      if (state.bindings.length === 1 && document.querySelector('.shutter:enabled')) state.readyTooSoon = true
+      if ((state.frames.at(-1) ?? 0) < 2 && document.querySelector('.shutter:enabled'))
+        state.readyTooSoon = true
     }).observe(document.body, { attributes: true, childList: true, subtree: true })
     return state
   })
   await tap(p, '开始拍摄')
   await expect(button(p, '拍摄')).toBeEnabled()
-  expect(
-    await stats.evaluate((s) => [
-      s.bindings.length,
-      s.bindings[0] === s.bindings[1],
-      s.requested,
-      s.readyTooSoon,
-    ]),
-  ).toEqual([2, true, 2, false])
-  expect(await p.evaluate(() => window.scene.requests)).toEqual(['test-wide'])
+  const result = await stats.evaluate((s) => ({
+    opens: s.opens,
+    sameStream: s.bindings.every((v) => v === s.bindings[0]),
+    frames: s.frames,
+    readyTooSoon: s.readyTooSoon,
+  }))
+  expect(result.opens).toBe(1)
+  expect(result.sameStream).toBe(true)
+  expect(result.readyTooSoon).toBe(false)
+  expect(result.frames.slice(0, 2)).toEqual([1, 1])
+  expect(result.frames).toHaveLength(3)
+  expect(result.frames[2]).toBeGreaterThanOrEqual(2)
   await tap(p, '关闭相机')
   await expect.poll(() => stats.evaluate((s) => s.bindings[0].active)).toBe(false)
 })

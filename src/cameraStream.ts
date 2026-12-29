@@ -172,7 +172,7 @@ export function useCamera(initial: CameraChoice) {
         const fallback = !!(choice.deviceId && choice.deviceId !== settings.deviceId)
         let ready = false
         let primed = false
-        let rebound = false
+        let recoveries = 0
         let size = ''
         const dimensions = () => target.videoWidth + ' × ' + target.videoHeight
         function guard(delay: number) {
@@ -252,14 +252,14 @@ export function useCamera(initial: CameraChoice) {
             if (current() && frame === request) mark()
           })
           frame = request
-          // One recovery per stream, with no new permission request, capture
-          // track, or extension of the original timeout. A permanent freeze
-          // still cancels the countdown and ends at the manual retry screen.
-          if (!ready && !rebound) {
+          // Even a reattached stream may stall on its first presentation.
+          // Allow two reattachments without acquiring a second track or
+          // extending the deadline. A permanent freeze goes to manual retry.
+          if (!ready && recoveries < 2) {
             clearTimeout(probe)
             probe = window.setTimeout(() => {
               if (!current() || frame !== request || track.muted || track.readyState !== 'live') return
-              rebound = true
+              recoveries++
               primed = false
               frame = 0
               target.cancelVideoFrameCallback?.(request)
