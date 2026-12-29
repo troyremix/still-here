@@ -9,6 +9,15 @@ export const neutral: Adjustment = { x: 0, y: 0, zoom: 1, angle: 0 }
 export type Look = 'original' | 'dusk'
 export type Facing = 'user' | 'environment'
 export type GhostMode = 'local' | 'full' | 'none'
+export type OverlayStyle = GhostMode | 'outline'
+export type OverlayPrefs = { style: OverlayStyle; opacity: number; assist: boolean }
+export function overlayPrefs(book?: Book): OverlayPrefs {
+  return {
+    style: book?.mode === 'full' && book.outline ? 'outline' : (book?.mode ?? 'full'),
+    opacity: book?.opacity ?? 35,
+    assist: book?.assist ?? true,
+  }
+}
 export interface Book {
   id: string
   title: string
@@ -20,6 +29,8 @@ export interface Book {
   memo: string
   opacity: number
   mode: GhostMode
+  outline?: boolean
+  assist?: boolean
   look: Look
   lookVersion: 1
   pinned: boolean
@@ -51,7 +62,12 @@ interface Bytes {
   mime: string
 }
 export type Draft = Pick<Asset, 'original'> &
-  Pick<Frame, 'at' | 'width' | 'height'> & { camera?: boolean; facing?: Facing }
+  Pick<Frame, 'at' | 'width' | 'height'> & {
+    camera?: boolean
+    facing?: Facing
+    deviceId?: string
+    overlay?: OverlayPrefs
+  }
 export interface Collection {
   book: Book
   frames: Frame[]
@@ -223,7 +239,10 @@ export async function removePhoto(bookId: string, id: string) {
     await db.originals.delete(id)
     await db.thumbs.delete(id)
     await db.frames.delete(id)
-    await updateBook(bookId, book.baseId === id ? { baseId: frames[0].id, anchors: [], mode: 'full' } : {})
+    await updateBook(
+      bookId,
+      book.baseId === id ? { baseId: frames[0].id, anchors: [], mode: 'full', outline: false } : {},
+    )
   })
 }
 

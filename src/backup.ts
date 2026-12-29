@@ -84,6 +84,10 @@ function validate(data: Archive) {
       b.opacity >= 0 &&
       b.opacity <= 85,
   )
+  check(
+    (b.outline === undefined || typeof b.outline === 'boolean') &&
+      (b.assist === undefined || typeof b.assist === 'boolean'),
+  )
   const ids = new Set<string>(),
     paths = new Set<string>()
   for (const f of photos) {
@@ -193,6 +197,8 @@ export async function restore(file: File, progress: Progress) {
     lookVersion: 1,
     mode: b.mode,
     opacity: b.opacity,
+    outline: b.outline,
+    assist: b.assist,
     pinned: b.pinned,
     archived: false,
     unexported: 0,

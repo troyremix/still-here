@@ -59,8 +59,9 @@
   aspect-ratio: 1.45;
   position: relative;
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--soft);
+  box-shadow: var(--print-shadow);
 }
 .book-cover img {
   transition: transform 0.55s;
@@ -239,7 +240,7 @@
   margin: auto;
 }
 .frame-top {
-  margin: 0 -10px 5px 0;
+  margin: 0 -10px 8px 0;
   height: 44px;
 }
 .frame-top > span {
@@ -260,8 +261,9 @@
   position: relative;
   overflow: hidden;
   touch-action: pan-y;
-  border-radius: 4px;
+  border-radius: 2px;
   background: #eeece4;
+  box-shadow: var(--print-shadow);
 }
 .album-image .picture img,
 .edit-image img {
@@ -280,7 +282,7 @@
 }
 .image-note {
   min-height: 48px;
-  margin: 4px -10px 0 0;
+  margin: 9px -10px 0 0;
 }
 .image-note p,
 .zoom-bar p {
@@ -608,7 +610,7 @@
   }
   .featured .book-summary,
   .shelf-item .book-summary {
-    padding: 6px 0 0;
+    padding: 14px 0 0;
   }
   .featured h2,
   .book-heading h2 {
@@ -623,7 +625,7 @@
     font-size: 13px;
   }
   .shelf-top {
-    margin-bottom: 22px;
+    margin-bottom: 25px;
     align-items: end;
   }
   .shelf-top > div + div {
@@ -657,18 +659,18 @@
   }
   .frame-wrap {
     margin: 0 auto;
-    width: min(100%, calc(max(350px, 100svh - 355px - var(--safe-top) - var(--safe-bottom)) * var(--ratio)));
-    min-width: 0;
+    width: min(100%, calc(max(342px, 100svh - 396px - var(--safe-top) - var(--safe-bottom)) * var(--ratio)));
+    min-width: min(248px, 100%);
   }
   .frame-top {
-    height: 34px;
-    margin-bottom: 6px;
+    height: 44px;
+    margin-bottom: 5px;
   }
   .frame-top .text-btn {
     font-size: 12px;
   }
   .image-note {
-    margin-top: 0;
+    margin-top: 7px;
     min-height: 44px;
   }
   .image-note p {
@@ -825,5 +827,306 @@
   }
   .first-hint {
     margin-top: 9px;
+  }
+}
+
+/* A small print from day one rests on the newest cover. */
+.library,
+.album-page {
+  --print-shadow: 0 0 0 6px #fffefa, 0 1px 2px 7px #34280c0e, 0 12px 32px -5px #4b3e2324;
+}
+.library .book-cover .cover-inset {
+  position: absolute;
+  left: 5%;
+  bottom: 6%;
+  width: clamp(72px, 25%, 140px);
+  padding: 4px 4px 0;
+  box-shadow: 0 3px 10px #1e130c42;
+  background: #fffdf7;
+  transform: rotate(-5deg);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.cover-inset .picture {
+  height: auto;
+  aspect-ratio: 1.35;
+}
+.cover-inset span {
+  display: block;
+  color: #564d3d;
+  font: 12px/1.85 var(--serif);
+  letter-spacing: 0.08em;
+}
+.shelf-item.featured .book-summary h2 {
+  color: var(--pine);
+}
+.library-footer {
+  border-top: 1px solid var(--rule);
+}
+.library .book-tools .btn.primary {
+  min-width: 130px;
+}
+.frame-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 4px;
+}
+.frame-top .text-btn {
+  justify-self: start;
+}
+.frame-top .icon-btn {
+  justify-self: end;
+}
+.frame-top > span {
+  font-family: var(--mono);
+  letter-spacing: 0.03em;
+  white-space: pre;
+}
+.timeline-label b {
+  font:
+    500 italic 1.6em/1 'Cormorant Garamond',
+    var(--serif);
+  font-variant-numeric: lining-nums;
+  color: var(--orange);
+}
+.timeline-label .scrub-tip {
+  font: 12px var(--sans);
+  color: var(--muted);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  letter-spacing: 0.04em;
+}
+.timeline-label .scrub-tip svg.lucide {
+  height: 15px;
+  width: 15px;
+}
+.time-scroller.has-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 46px 5px;
+  align-content: center;
+  gap: 2px;
+  height: 74px;
+}
+.contact-strip {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+.contact-strip .picture {
+  flex: 1;
+  opacity: 0.78;
+  transition: opacity 0.16s;
+}
+.contact-strip .picture.active {
+  opacity: 1;
+}
+.contact-strip .picture img {
+  object-fit: cover;
+}
+.time-scroller.has-strip .colors {
+  height: 5px;
+  border-radius: 0 0 2px 2px;
+  gap: 2px;
+}
+.time-scroller.has-strip .marker {
+  top: 6px;
+  height: 62px;
+  width: 3px;
+  box-shadow:
+    0 1px 5px #1e190c77,
+    0 0 0 1px #49381a3d;
+}
+.time-scroller input {
+  touch-action: pan-y pinch-zoom;
+}
+@media (max-width: 750px) {
+  .library .book-tools .btn.primary {
+    min-width: 120px;
+  }
+  .album-page {
+    padding-bottom: max(var(--safe-bottom), 6px);
+  }
+  .album-body {
+    padding-bottom: 6px;
+  }
+  .time-scroller.has-strip {
+    height: 68px;
+    grid-template-rows: 40px 5px;
+  }
+  .time-scroller.has-strip .marker {
+    height: 56px;
+  }
+  .timeline-label b {
+    font-size: 25px;
+  }
+  .frame-top > span {
+    font-size: 11px;
+  }
+  .frame-top .text-btn {
+    min-width: 44px;
+    letter-spacing: 0;
+  }
+  .library-footer {
+    margin-top: 24px;
+  }
+}
+@media (max-height: 740px) and (max-width: 750px) {
+  .album-page .page-title {
+    height: 48px;
+  }
+  .album-body {
+    gap: 6px;
+  }
+  .image-note {
+    margin-top: 5px;
+  }
+  .album-buttons {
+    margin-top: 7px;
+  }
+  .album-extras,
+  .playback {
+    margin-top: 1px;
+  }
+  .time-scroller.has-strip {
+    height: 50px;
+    grid-template-rows: 27px 5px;
+  }
+  .time-scroller.has-strip .marker {
+    height: 38px;
+  }
+  .album-buttons .btn {
+    min-height: 46px;
+  }
+  .time-controls .time-dates {
+    font-size: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 565px) {
+  .album-page {
+    padding-bottom: max(var(--safe-bottom), 6px);
+  }
+  .album-page .page-title {
+    margin-block: 0;
+    height: 48px;
+    width: calc(100% - 24px);
+    border-bottom: 0;
+    flex: none;
+  }
+  .album-page .page-title h1 {
+    font-size: 18px;
+  }
+  .album-body {
+    display: grid;
+    width: calc(100% - 46px);
+    max-width: 960px;
+    gap: 4vw;
+    padding: 4px 0 0;
+    grid-template-columns: minmax(0, 1fr) minmax(234px, 40%);
+    margin: auto;
+    align-items: center;
+  }
+  .frame-wrap {
+    margin: auto;
+    min-width: min(214px, 100%);
+    width: min(100%, calc(max(134px, 100svh - 164px - var(--safe-bottom)) * var(--ratio)));
+  }
+  .frame-top {
+    height: 44px;
+    margin-bottom: 5px;
+  }
+  .frame-top .text-btn {
+    font-size: 11px;
+    gap: 3px;
+    min-width: 42px;
+  }
+  .frame-top > span {
+    font-size: 10px;
+  }
+  .image-note {
+    min-height: 44px;
+    margin-top: 5px;
+  }
+  .image-note p {
+    font-size: 13px;
+  }
+  .time-scroller.has-strip {
+    height: 50px;
+    grid-template-rows: 27px 5px;
+  }
+  .time-scroller.has-strip .marker {
+    height: 38px;
+  }
+  .timeline-label {
+    min-height: 28px;
+  }
+  .timeline-label > span:first-child {
+    font-size: 16px;
+  }
+  .album-buttons {
+    flex-direction: row;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .album-buttons .btn {
+    min-height: 44px;
+    flex: 1;
+    padding-inline: 4px;
+    font-size: 13px;
+    gap: 5px;
+    letter-spacing: 0;
+  }
+  .album-extras,
+  .playback {
+    margin-top: 3px;
+    gap: 1px;
+  }
+  .album-extras .text-btn {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .album-extras .text-btn svg.lucide {
+    width: 15px;
+    height: 15px;
+  }
+  .time-dates {
+    font-size: 10px;
+  }
+  .shelf-item.featured {
+    display: grid;
+    grid-template-columns: 1fr minmax(230px, 41%);
+    gap: 4vw;
+  }
+  .library {
+    padding-top: 6px;
+  }
+  .shelf-top {
+    margin-bottom: 20px;
+  }
+  .shelf-top h1 {
+    font-size: 22px;
+  }
+  .shelf-top .eyebrow {
+    display: none;
+  }
+  .book-heading h2,
+  .featured h2 {
+    font-size: 20px;
+  }
+  .featured .book-summary {
+    padding: 0;
+  }
+  .featured .book-count {
+    margin-bottom: 7px;
+  }
+  .featured .book-summary .serif-date {
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+  .featured .book-tools .btn {
+    min-width: 110px;
   }
 }

@@ -41,6 +41,7 @@ import {
   Footnote,
 } from './ui'
 import { clearPreviews } from './imaging'
+import { rememberCamera } from './cameraStream'
 
 function ShelfItem({ collection, featured = false }: { collection: Collection; featured?: boolean }) {
   const { book, frames } = collection
@@ -50,6 +51,12 @@ function ShelfItem({ collection, featured = false }: { collection: Collection; f
     <article className={'shelf-item ' + (featured ? 'featured' : '')}>
       <button className="book-cover" onClick={() => app.album(book)} aria-label={'翻开' + book.title}>
         <Picture frame={newest} look={book.look} hold={!featured} />
+        {featured && frames.length > 1 && (
+          <div className="cover-inset" aria-hidden>
+            <Picture frame={frames[0]} look={book.look} small />
+            <span>第一天</span>
+          </div>
+        )}
         {book.pinned && (
           <span className="pin">
             <Pin />
@@ -315,7 +322,9 @@ export function Manage({ collection, close }: { collection: Collection; close: (
                   updateBook(book.id, {
                     memo: memo.trim(),
                     anchors: points,
-                    mode: points.length ? 'local' : 'full',
+                    ...(points === book.anchors
+                      ? {}
+                      : { mode: points.length ? 'local' : 'full', outline: false }),
                   }),
                 '机位已记录',
               )
@@ -339,7 +348,10 @@ export function Manage({ collection, close }: { collection: Collection; close: (
               disabled={busy}
               onClick={() =>
                 apply(
-                  () => removeBook(book.id),
+                  async () => {
+                    await removeBook(book.id)
+                    rememberCamera(book.id)
+                  },
                   '摄影书已删除',
                   () => {
                     clearPreviews()

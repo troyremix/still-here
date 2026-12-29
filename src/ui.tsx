@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { type Book, type Frame, type Look, type Collection, type Point, dateText, clockText } from './model'
 import { preview } from './imaging'
+import { PointLayer } from './PointLayer'
 
 export type Popup = 'help' | 'settings' | 'ideas' | 'start' | 'restore'
 export interface Actions {
@@ -362,14 +363,6 @@ export const ColorStrip = memo(function ColorStrip({ frames }: { frames: Frame[]
   )
 })
 
-export function Targets({ points }: { points: Point[] }) {
-  return points.map((p, i) => (
-    <span key={i} aria-hidden className="target" style={{ left: p.x * 100 + '%', top: p.y * 100 + '%' }}>
-      <i />
-    </span>
-  ))
-}
-
 export function MarkPoints({
   points,
   onChange,
@@ -381,35 +374,24 @@ export function MarkPoints({
   children: ReactNode
   ratio: number
 }) {
+  const [tip, setTip] = useState('')
   return (
     <>
-      <button
-        className="mark-points"
-        aria-label="在参考图上标记位置"
-        style={{ aspectRatio: ratio }}
-        onClick={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect()
-          const x = e.detail ? (e.clientX - rect.left) / rect.width : points.length === 1 ? 0.75 : 0.25
-          const y = e.detail ? (e.clientY - rect.top) / rect.height : 0.5
-          const index = points.findIndex(
-            (p) => Math.hypot((p.x - x) * rect.width, (p.y - y) * rect.height) < 20,
-          )
-          if (index >= 0) onChange(points.filter((_, i) => i !== index))
-          else onChange([...points.slice(-1), { x, y }])
-        }}
-      >
+      <div className="mark-points" style={{ aspectRatio: ratio }}>
         {children}
-        <Targets points={points} />
-      </button>
+        <PointLayer points={points} change={onChange} advise={setTip} />
+      </div>
       <div className="mark-caption">
-        <span>
-          {points.length === 2 ? (
+        <span className={tip ? 'point-tip' : ''} role="status">
+          {tip ? (
+            tip
+          ) : points.length === 2 ? (
             <>
               <Check size={16} />
               已标记 2 处
             </>
           ) : (
-            '轻点两处固定景物，例如窗角和屋檐'
+            '按住放大，拖动定位，轻点标记可移除'
           )}
         </span>
         {!!points.length && (

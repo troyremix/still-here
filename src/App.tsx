@@ -7,6 +7,7 @@ import {
   type Book,
   type Frame,
   type Facing,
+  type OverlayPrefs,
   failure,
   library,
   cleanInterruptedImports,
@@ -28,6 +29,8 @@ type Target = {
   topic?: string
   initialRatio?: number
   initialFacing?: Facing
+  initialDevice?: string
+  initialOverlay?: OverlayPrefs
   referenceId?: string
 }
 type Flow = Target & ({ page: 'camera' } | { page: 'editor'; draft: Draft; editing?: Frame })
@@ -101,7 +104,7 @@ export default function App() {
   }, [view])
   useEffect(() => {
     const color = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
-    if (color) color.content = flow?.page === 'camera' ? '#121311' : '#f7f5ef'
+    if (color) color.content = flow?.page === 'camera' ? '#101310' : '#f7f5ef'
     document.documentElement.classList.toggle('is-camera', flow?.page === 'camera')
     window.scrollTo(0, 0)
   }, [base, flow?.page])
@@ -129,6 +132,8 @@ export default function App() {
     setErr('')
   }
   function capture(next: Flow) {
+    clearTimeout(toastTimer.current)
+    setMessage('')
     if (!history.state?.capture) history.pushState({ capture: true }, '')
     setBase((previous) =>
       previous.page === 'album' ? { ...previous, pair: false, notice: false } : previous,
@@ -216,6 +221,8 @@ export default function App() {
             topic={flow.topic}
             initialRatio={flow.initialRatio}
             initialFacing={flow.initialFacing}
+            initialDevice={flow.initialDevice}
+            initialOverlay={flow.initialOverlay}
             referenceId={flow.referenceId}
             close={exit}
             onCapture={(draft, initialRatio, referenceId) =>
@@ -237,6 +244,8 @@ export default function App() {
               topic: flow.topic,
               initialRatio: flow.initialRatio,
               initialFacing: flow.draft.facing,
+              initialDevice: flow.draft.deviceId,
+              initialOverlay: flow.draft.overlay,
               referenceId: flow.referenceId,
             })
           }

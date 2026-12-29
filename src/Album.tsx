@@ -73,6 +73,8 @@ export function Album({
   const match = frames.findIndex((f) => f.id === active)
   const index = match < 0 ? total - 1 : match
   const current = frames[index]
+  // Keep decoding bounded even for books with hundreds of frames.
+  const withStrip = total > 1 && total <= 10 && book.ratio >= 1
   const [playing, play] = useState(false)
   const [press, hold] = useState(false)
   const [compare, swap] = useState(false)
@@ -83,6 +85,7 @@ export function Album({
   >(makePair ? 'pair' : undefined)
   const [error, setError] = useState('')
   const pointerX = useRef(0)
+  const moved = useRef(false)
   const [holdTimer] = useState<{ id?: number }>(() => ({}))
   const first = frames[0],
     last = frames[total - 1]
@@ -188,6 +191,8 @@ export function Album({
             aria-label="打开大图，按住看第一天"
             style={{ aspectRatio: book.ratio }}
             onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return
+              moved.current = false
               pointerX.current = e.clientX
               e.currentTarget.setPointerCapture(e.pointerId)
               lock.current = false
@@ -198,13 +203,21 @@ export function Album({
                   lock.current = true
                 }, 240)
             }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+              if (Math.abs(e.clientX - pointerX.current) > 12) {
+                clearTimeout(holdTimer.id)
+                moved.current = true
+              }
+            }}
             onPointerUp={(e) => {
+              if (!e.isPrimary) return
               clearTimeout(holdTimer.id)
               hold(false)
               if (Math.abs(e.clientX - pointerX.current) > 40 && !lock.current) {
                 lock.current = true
                 go(index + (e.clientX > pointerX.current ? -1 : 1))
-              }
+              } else if (moved.current) lock.current = true
             }}
             onPointerCancel={() => {
               clearTimeout(holdTimer.id)
@@ -239,7 +252,15 @@ export function Album({
         </div>
         <aside className="time-controls">
           <div className="timeline-label">
-            <span>第 {dayCount(first.at, frame.at) + 1} 天</span>
+            <span>
+              第 <b>{dayCount(first.at, frame.at) + 1}</b> 天
+            </span>
+            {book.look !== 'dusk' && total > 1 && (
+              <span className="scrub-tip">
+                <ArrowLeftRight />
+                滑动看变化
+              </span>
+            )}
             {book.look === 'dusk' && (
               <button aria-pressed={showRaw} className="text-btn" onClick={() => raw(!showRaw)}>
                 <Eye />
@@ -247,7 +268,22 @@ export function Album({
               </button>
             )}
           </div>
-          <div className="time-scroller">
+          <div className={'time-scroller' + (withStrip ? ' has-strip' : '')}>
+            {withStrip && (
+              <div className="contact-strip" aria-hidden>
+                {frames.map((f) => (
+                  <Picture
+                    className={frame.id === f.id ? 'active' : ''}
+                    key={f.id}
+                    frame={f}
+                    look={look}
+                    small
+                    hold
+                    style={{ backgroundColor: f.color }}
+                  />
+                ))}
+              </div>
+            )}
             <ColorStrip frames={frames} />
             <span
               className="marker"
@@ -437,7 +473,7 @@ export function Album({
             className="btn primary full"
             onClick={async () => {
               try {
-                await updateBook(book.id, { baseId: current.id, anchors: [], mode: 'full' })
+                await updateBook(book.id, { baseId: current.id, anchors: [], mode: 'full', outline: false })
                 close()
                 app.toast('已更换基准照片')
               } catch (e) {

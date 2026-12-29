@@ -11,6 +11,8 @@ import {
   RotateCw,
   AlignCenter,
   Eye,
+  Scan,
+  ArrowLeftRight,
 } from 'lucide-react'
 import {
   type Point,
@@ -19,6 +21,7 @@ import {
   type Adjustment,
   type Collection,
   type Look,
+  overlayPrefs,
   newBook,
   neutral,
   reference,
@@ -29,9 +32,13 @@ import {
   validTime,
 } from './model'
 import { imagePlacement, constrain, pinch } from './geometry'
-import { ErrorLine, IconButton, Picture, Tone, Busy, useObjectURL, Targets, useApp, Sheet } from './ui'
+import { ErrorLine, IconButton, Picture, Tone, Busy, useObjectURL, useApp, Sheet, useLatest } from './ui'
 import { thumbnail, styled, clearPreviews } from './imaging'
 import { download } from './exports'
+import { rememberCamera } from './cameraStream'
+import { alignPhoto } from './assistance'
+import { GhostLayer, GhostModes } from './Ghost'
+import { Targets, PointLayer } from './PointLayer'
 
 type Gesture = { start: Adjustment; origin: Point; angle: number; distance: number }
 function twoPoints(map: Map<number, Point>) {
@@ -49,10 +56,12 @@ function useTransform(current: Adjustment, draft: Draft) {
   const [past, setPast] = useState<Adjustment[]>([])
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
-  const remember = () => setPast((m) => [...m.slice(-39), adjust])
+  const remember = () =>
+    setPast((m) => (JSON.stringify(m.at(-1)) === JSON.stringify(adjust) ? m : [...m.slice(-39), adjust]))
+  const recorded = useRef(false)
   const begin = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    if (pointers.current.size === 0) remember()
+    if (pointers.current.size === 0) recorded.current = false
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     gesture.current = { start: adjust, ...twoPoints(pointers.current) }
   }
@@ -63,6 +72,11 @@ function useTransform(current: Adjustment, draft: Draft) {
     const next = twoPoints(pointers.current)
     const rect = e.currentTarget.getBoundingClientRect()
     const delta = next.angle - angle
+    if (!recorded.current) {
+      if (distance <= 4 && Math.hypot(next.origin.x - origin.x, next.origin.y - origin.y) < 1) return
+      remember()
+      recorded.current = true
+    }
     if (distance > 4) {
       set(
         pinch(
@@ -169,6 +183,7 @@ export function Editor({
   const [note, setNote] = useState(editing?.note || '')
   const [at, setAt] = useState(draft.at)
   const [memo, setMemo] = useState(book.memo)
+  const [pointTip, setPointTip] = useState('')
   const [mark, setMark] = useState({
     points: book.anchors,
     framing: JSON.stringify(editing?.adjust || neutral),
@@ -176,7 +191,13 @@ export function Editor({
   const [look, setLook] = useState<Look>(book.look)
   const [warm, setWarm] = useState<Blob>()
   const [showOriginal, setShowOriginal] = useState(false)
-  const [opacity, setOpacity] = useState(book.opacity || 35)
+  const prefs = draft.overlay ?? overlayPrefs(book)
+  const [opacity, setOpacity] = useState(prefs.opacity)
+  const [mode, setMode] = useState(prefs.style)
+  const [peeking, peek] = useState(false)
+  const [aligning, align] = useState(false)
+  const [advice, advise] = useState<{ text: string; framing: string }>()
+  const raw = useRef<HTMLImageElement>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const t = useTransform(editing?.adjust || neutral, draft)
@@ -201,10 +222,40 @@ export function Editor({
     }
   }, [draft.original, warm, useDusk])
   const src = useObjectURL(useDusk && warm ? warm : draft.original)
+  const latest = useLatest({ framing, tab })
+  const tryAlign = async () => {
+    const img = raw.current
+    if (!base || !book.anchors.length || !img || aligning || busy) return
+    align(true)
+    advise(undefined)
+    try {
+      await img.decode()
+      const result = await alignPhoto(base, ratio, book.anchors, img, t.adjust)
+      if (!img.isConnected || latest.current.framing !== framing || latest.current.tab !== 'adjust') return
+      if (result.kind === 'apply') {
+        t.remember()
+        t.set(result.value)
+        advise({ text: '已按参考点微调，请检查边缘。可以撤销。', framing: JSON.stringify(result.value) })
+      } else
+        advise({
+          text:
+            result.kind === 'aligned'
+              ? '参考点很接近，已保留当前构图。'
+              : result.kind === 'limited'
+                ? '已找到参考点，但裁切后偏差仍大。构图未变。'
+                : '匹配不够稳定，构图未变。可以拖动微调。',
+          framing,
+        })
+    } catch {
+      if (img.isConnected) advise({ text: '暂时无法匹配，可以手动微调。', framing })
+    } finally {
+      align(false)
+    }
+  }
   const hold = useRef(false)
   const name = title.trim() || '未命名摄影书'
   const save = async () => {
-    if (busy || hold.current) return
+    if (busy || hold.current || aligning) return
     if (bookId && !collection) {
       setError('这本摄影书已被移除。请先下载原片。')
       return
@@ -232,13 +283,25 @@ export function Editor({
         facing: editing?.facing ?? draft.facing,
       }
       const next = { ...book, title: name, ratio, look }
+      if (collection && draft.overlay) {
+        const { style, opacity, assist } = draft.overlay
+        next.mode = style === 'outline' ? 'full' : style
+        next.outline = style === 'outline'
+        next.opacity = opacity
+        next.assist = assist
+      }
       if (isBase) {
         next.anchors = anchors
         next.memo = memo.trim()
         if (!anchors.length && next.mode === 'local') next.mode = 'full'
-        if (anchors.length && anchors !== book.anchors) next.mode = 'local'
+        if (anchors.length && anchors !== book.anchors) {
+          next.mode = 'local'
+          next.outline = false
+        }
       }
       await saveFrame(next, frame, { id: frame.id, original: draft.original, thumb }, !!editing)
+      if (draft.camera && draft.facing)
+        rememberCamera(book.id, { facing: draft.facing, deviceId: draft.deviceId })
       if (!collection) void navigator.storage?.persist?.().catch(() => {})
       clearPreviews()
       app.album(next, frame.id, !!collection && collection.frames.length === 1 && !editing)
@@ -252,11 +315,11 @@ export function Editor({
   return (
     <main className="edit-page page">
       <header className="editor-header">
-        <IconButton label="关闭编辑" onClick={() => setConfirm(true)} disabled={busy}>
+        <IconButton label="关闭编辑" onClick={() => setConfirm(true)} disabled={busy || aligning}>
           <X />
         </IconButton>
         <h1>{editing ? '编辑照片' : collection ? book.title : '第一张照片'}</h1>
-        <button className="text-btn" onClick={save} disabled={busy}>
+        <button className="text-btn" onClick={save} disabled={busy || aligning}>
           {busy ? '保存中…' : '保存'}
           <Check />
         </button>
@@ -267,26 +330,13 @@ export function Editor({
             <div
               className={'edit-image mode-' + tab}
               style={{ aspectRatio: ratio }}
-              {...(tab === 'adjust' ? t.handlers : {})}
+              {...(tab === 'adjust' && !aligning ? t.handlers : {})}
               tabIndex={tab === 'adjust' ? 0 : undefined}
               onContextMenu={(e) => e.preventDefault()}
-              onClick={(e) => {
-                if (tab !== 'anchors') return
-                const box = e.currentTarget.getBoundingClientRect()
-                const x = (e.clientX - box.left) / box.width,
-                  y = (e.clientY - box.top) / box.height
-                const remove = anchors.findIndex(
-                  (p) => Math.hypot((p.x - x) * box.width, (p.y - y) * box.height) < 17,
-                )
-                setMark({
-                  points:
-                    remove >= 0 ? anchors.filter((_, i) => i !== remove) : [...anchors.slice(-1), { x, y }],
-                  framing,
-                })
-              }}
             >
               {src && (
                 <img
+                  ref={raw}
                   className="editable"
                   src={src}
                   alt="当前构图"
@@ -296,27 +346,48 @@ export function Editor({
               )}
               {tab === 'adjust' &&
                 (base ? (
-                  <Picture frame={base} style={{ opacity: opacity / 100 }} className="ghost" />
+                  <>
+                    <GhostLayer frame={base} mode={mode} points={book.anchors} opacity={opacity} />
+                    {mode === 'local' && <Targets points={book.anchors} />}
+                  </>
                 ) : (
                   <div className="grid-lines" />
                 ))}
-              {tab === 'anchors' && <Targets points={anchors} />}
+              {tab === 'photo' && base && peeking && <Picture frame={base} look={look} className="ghost" />}
+              {tab === 'anchors' && (
+                <PointLayer
+                  points={anchors}
+                  advise={setPointTip}
+                  adjust={t.adjust}
+                  change={(points) => setMark({ points, framing })}
+                />
+              )}
+              {aligning && <Busy label="正在匹配参考点…" />}
               {useDusk && !warm && <Busy label="显影中…" />}
             </div>
           </div>
           <div className="edit-hint">
             {tab === 'adjust' ? (
-              <>
-                <Move />
-                拖动平移，双指缩放或旋转
-              </>
+              base && book.anchors.length ? (
+                <button className="text-btn align-action" onClick={tryAlign} disabled={aligning || busy}>
+                  <Scan />
+                  按参考点对齐
+                </button>
+              ) : (
+                <>
+                  <Move />
+                  拖动平移，双指缩放或旋转
+                </>
+              )
             ) : tab === 'anchors' ? (
               <>
                 <Focus />
-                轻点两处固定景物（{anchors.length}/2）
+                <span className={pointTip ? 'point-tip' : ''} role="status">
+                  {pointTip || '按住放大，拖动定位（' + anchors.length + '/2）'}
+                </span>
               </>
             ) : draft.camera ? (
-              <button className="text-btn" disabled={busy} onClick={retake}>
+              <button className="text-btn" disabled={busy || aligning} onClick={retake}>
                 <RotateCcw />
                 重拍
               </button>
@@ -324,6 +395,33 @@ export function Editor({
               <span>
                 {draft.width} × {draft.height}
               </span>
+            )}
+            {tab === 'photo' && isBase && (
+              <button className="text-btn set-anchors" disabled={busy} onClick={() => setTab('anchors')}>
+                <Focus />
+                {anchors.length ? anchors.length + ' 处参考点' : '选参考点'}
+              </button>
+            )}
+            {tab === 'photo' && base && (
+              <button
+                className="text-btn compare-hold"
+                aria-pressed={peeking}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  peek(true)
+                }}
+                onLostPointerCapture={() => peek(false)}
+                onPointerUp={() => peek(false)}
+                onPointerCancel={() => peek(false)}
+                onContextMenu={(e) => e.preventDefault()}
+                onBlur={() => peek(false)}
+                onClick={(e) => {
+                  if (!e.detail) peek((v) => !v)
+                }}
+              >
+                <ArrowLeftRight />
+                按住对照
+              </button>
             )}
             {tab === 'photo' && look === 'dusk' && (
               <button className="text-btn" onClick={() => setShowOriginal(!showOriginal)}>
@@ -423,6 +521,14 @@ export function Editor({
           {tab === 'adjust' && (
             <>
               {base && (
+                <GhostModes
+                  mode={mode}
+                  select={setMode}
+                  local={book.anchors.length > 0}
+                  disabled={aligning}
+                />
+              )}
+              {base && (
                 <label className="slider-field">
                   <span>
                     <AlignCenter />
@@ -432,6 +538,7 @@ export function Editor({
                     type="range"
                     min="0"
                     max="100"
+                    disabled={aligning || mode === 'none'}
                     value={opacity}
                     onChange={(e) => setOpacity(+e.target.value)}
                   />
@@ -449,6 +556,7 @@ export function Editor({
                   max={4}
                   step={0.01}
                   value={t.adjust.zoom}
+                  disabled={aligning}
                   onPointerDown={t.remember}
                   onKeyDown={t.remember}
                   onChange={(e) => t.set({ ...t.adjust, zoom: +e.target.value })}
@@ -466,6 +574,7 @@ export function Editor({
                   max={45}
                   step={0.1}
                   value={t.adjust.angle}
+                  disabled={aligning}
                   onPointerDown={t.remember}
                   onKeyDown={t.remember}
                   onChange={(e) => t.set({ ...t.adjust, angle: +e.target.value })}
@@ -473,19 +582,24 @@ export function Editor({
                 <output>{t.adjust.angle.toFixed(1)}°</output>
               </label>
               <div className="field-row">
-                <button className="text-btn" disabled={!t.canUndo} onClick={t.undo}>
+                <button className="text-btn" disabled={aligning || !t.canUndo} onClick={t.undo}>
                   <Undo2 />
                   撤销
                 </button>
-                <button className="text-btn" onClick={t.reset}>
+                <button className="text-btn" disabled={aligning} onClick={t.reset}>
                   <RotateCcw />
                   恢复原始构图
                 </button>
               </div>
-              <p className="hint">
-                移动和旋转时自动裁切，确保画面不留黑边。
-                {isBase ? '调整基准构图后需重新标记参考点。' : '仅保存当前照片，不包含参考图。'}
-              </p>
+              {advice && advice.framing === framing ? (
+                <p className="align-advice" role="status">
+                  {advice.text}
+                </p>
+              ) : (
+                <p className="hint adjust-caption">
+                  {isBase ? '调整基准构图后需重新标记参考点。' : '拖动平移，双指缩放或旋转。成片不含残影。'}
+                </p>
+              )}
             </>
           )}
           {tab === 'anchors' && (
@@ -497,7 +611,7 @@ export function Editor({
                 </button>
               </div>
               <p className="hint">
-                在画面上选择窗角、门框等不容易变化的位置。下次拍摄时，只有标记附近会出现旧影。
+                选一到两处固定的窗角、门框。轻点标记可移除，拖动可以改位置。下次会在这里显示局部残影。
               </p>
               <label className="field">
                 机位笔记
@@ -526,7 +640,7 @@ export function Editor({
               先下载原片
             </button>
           )}
-          <button className="btn primary full save-photo" disabled={busy} onClick={save}>
+          <button className="btn primary full save-photo" disabled={busy || aligning} onClick={save}>
             {busy ? '正在保存…' : editing ? '保存更改' : collection ? '留下这张' : '创建摄影书'}
           </button>
         </section>

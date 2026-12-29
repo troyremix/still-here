@@ -68,178 +68,6 @@
     color: var(--orange);
   }
 }
-.welcome {
-  display: flex;
-  flex-direction: column;
-}
-.welcome .welcome-main {
-  width: min(1060px, 84%, max(780px, 126svh));
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  flex: 1;
-  justify-content: center;
-  padding: clamp(16px, 3.25vh, 56px) 0 clamp(24px, 6.5vh, 100px);
-}
-.intro {
-  margin-bottom: clamp(32px, 5vh, 64px);
-}
-.intro h1 {
-  color: #29362b;
-  font: 500 clamp(29px, 2.7vw, 43px)/1.45 var(--serif);
-  letter-spacing: 0.11em;
-  padding-left: 0.94em;
-}
-.intro p {
-  font:
-    italic 500 clamp(19px, 1.52vw, 25px)/1.2 'Cormorant Garamond',
-    Georgia,
-    serif;
-  letter-spacing: 0.022em;
-  color: #6d6d5e;
-  margin: 10px 0 0;
-}
-.showcase {
-  width: 100%;
-  position: relative;
-  --gap: clamp(14px, 1.6vw, 24px);
-  --caption: 44px;
-}
-.samples {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gap);
-  position: relative;
-  touch-action: pan-y;
-}
-.sample {
-  width: 100%;
-  min-width: 0;
-}
-.sample .example-img {
-  display: block;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 1.5;
-  background: var(--soft);
-  border-radius: 4px;
-  touch-action: pan-y;
-  cursor: zoom-in;
-}
-.sample .example-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  animation: appear 0.32s;
-}
-.sample figcaption,
-.sample-date,
-.sample-time {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.sample figcaption {
-  height: var(--caption);
-  color: #5e6359;
-  letter-spacing: 0.04em;
-  font: 400 14px var(--mono);
-  padding-top: 7px;
-}
-.sample .sample-date {
-  gap: 10px;
-}
-.sample-date i {
-  color: #b3756e;
-}
-.sample-summer .sample-date i {
-  color: #70804d;
-}
-.sample-autumn .sample-date i {
-  color: #b26435;
-}
-.sample-winter .sample-date i {
-  color: #6c8a9d;
-}
-.sample-date svg.lucide,
-.sample-time svg.lucide {
-  width: 17px;
-  height: 17px;
-}
-.sample-time {
-  gap: 9px;
-  color: #686d64;
-  font-size: 13px;
-}
-.sample-time svg.lucide {
-  stroke-width: 1.45;
-}
-.samples .compare-btn {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - var(--caption) / 2);
-  transform: translate(-50%, -50%);
-  width: 50px;
-  height: 50px;
-  background: var(--paper);
-  box-shadow: 0 2px 16px #26180925;
-  color: var(--green);
-  z-index: 1;
-}
-.samples .compare-btn svg.lucide {
-  width: 21px;
-  height: 21px;
-  stroke-width: 1.75;
-}
-.samples .compare-btn:active {
-  scale: 1;
-}
-@media (hover: hover) {
-  .samples .compare-btn:hover:not(:disabled) {
-    background: white;
-    box-shadow: 0 2px 22px #26180940;
-  }
-}
-.sample-switch,
-.dots,
-.dots button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.sample-switch {
-  gap: 6px;
-  margin: clamp(1px, 0.8vh, 15px) auto clamp(16px, 3.2vh, 45px);
-}
-.sample-switch .icon-btn {
-  color: #666c5d;
-}
-.sample-switch .icon-btn svg.lucide {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.55;
-}
-.dots button {
-  height: 44px;
-  padding: 0 5px;
-}
-.dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 6px;
-  background: #d4d4c9;
-  transition:
-    width 0.25s,
-    background-color 0.25s;
-}
-.dots button[aria-pressed='true'] i {
-  background: #455944;
-  width: 22px;
-}
 .start-actions.actions {
   gap: 16px;
   width: 100%;
@@ -340,7 +168,10 @@
   touch-action: none;
   cursor: ew-resize;
 }
-.wipe:focus-within {
+.wipe input {
+  touch-action: pan-y pinch-zoom;
+}
+.wipe:has(input:focus-visible) {
   outline: 2px solid var(--orange);
 }
 .wipe-divider {
@@ -410,45 +241,233 @@
 .season-timeline:focus-within {
   outline: 1px solid var(--rule);
 }
-@media (max-height: 800px) and (min-width: 701px) {
-  .site-header {
-    padding-block: 16px;
+
+/* First spread. The viewer can move through the seasons in the photograph. */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 88% 83%, #d6c5aa33, transparent 55%),
+    radial-gradient(ellipse at 9% 13%, #fffdf9cc, transparent 60%);
+}
+.welcome .welcome-main {
+  width: min(89%, 1370px);
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.55fr);
+  grid-template-rows: auto auto;
+  gap: clamp(32px, 5.4svh, 62px) clamp(40px, 4.8vw, 95px);
+  align-content: center;
+  margin-inline: auto;
+  padding: 18px 0 clamp(55px, 10svh, 140px);
+}
+.intro {
+  align-self: end;
+}
+.intro h1 {
+  color: var(--pine);
+  font: 500 clamp(29px, 3.64vw, 56px)/1.5 var(--serif);
+  letter-spacing: 0.045em;
+}
+.intro h1 span {
+  display: block;
+  white-space: nowrap;
+}
+.intro h1 em {
+  font-style: normal;
+  color: #a45b36;
+}
+.intro p {
+  font:
+    italic 500 clamp(20px, 1.95vw, 30px)/1.3 'Cormorant Garamond',
+    Georgia,
+    serif;
+  color: #766953;
+  letter-spacing: 0.016em;
+  margin: 11px 0 0;
+}
+.intro-detail {
+  margin-top: clamp(26px, 4.3svh, 47px);
+  font-size: clamp(15px, 1.18vw, 18px);
+  line-height: 1.95;
+  letter-spacing: 0.035em;
+  color: #535d52;
+}
+.welcome-start {
+  align-self: start;
+  width: 100%;
+  max-width: 404px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.showcase {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+  min-width: 0;
+}
+.cover-print {
+  --border: clamp(8px, 0.93vw, 15px);
+  position: relative;
+  padding: var(--border) var(--border) 0;
+  background: #fffef9;
+  border-radius: 5px;
+  box-shadow:
+    0 1px 3px #3d311a14,
+    0 18px 50px -10px #4c402529,
+    0 0 0 1px #4f3c1910;
+}
+.cover-print .sample {
+  position: relative;
+  width: 100%;
+  height: clamp(350px, min(40vw, 61svh), 670px);
+  isolation: isolate;
+  border-radius: 2px;
+  background: var(--soft);
+  overflow: hidden;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sample .wipe img {
+  object-position: 48% 55%;
+}
+.sample .wipe-divider {
+  background: #fffcf0eb;
+  box-shadow: 1px 0 5px #1c1e1952;
+}
+.sample .wipe-divider span {
+  background: #fffdf5f2;
+  color: var(--pine);
+  height: 48px;
+  width: 48px;
+  box-shadow:
+    0 2px 15px #2522133d,
+    0 0 0 4px #ffffff27;
+  transition: scale 0.18s;
+}
+.sample .wipe:active .wipe-divider span {
+  scale: 0.88;
+}
+.sample .wipe input {
+  z-index: 1;
+}
+.sample .compare-btn {
+  color: var(--white);
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  background: #1f261d4a;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.sample .compare-btn svg.lucide {
+  width: 18px;
+  height: 18px;
+}
+.sample .compare-btn:hover {
+  background: #1f261d80;
+}
+.sample-dates {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  background: linear-gradient(transparent, #18140b77);
+  height: 24%;
+  font: 13px var(--mono);
+  color: #fffdf4;
+  padding: 0 20px 17px;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #23180989;
+}
+.sample-switch,
+.season-pair,
+.season-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sample-switch {
+  height: clamp(60px, 5vw, 78px);
+  justify-content: space-between;
+  padding: 0 0.8%;
+}
+.sample-switch .icon-btn {
+  color: #465343;
+}
+.sample-switch .icon-btn svg.lucide {
+  height: 19px;
+  width: 19px;
+}
+.season-pair {
+  flex: 1;
+  min-width: 0;
+  max-width: 450px;
+  gap: clamp(8px, 1vw, 20px);
+}
+.season-pair > i {
+  height: 2px;
+  flex: 1;
+  max-width: 85px;
+}
+.season-pair > span {
+  color: #616352;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+}
+.season-pair > span b {
+  font: 15px var(--mono);
+  color: var(--ink);
+}
+.season-label {
+  min-width: 44px;
+  height: 44px;
+  gap: 7px;
+  font: 18px var(--serif);
+  color: var(--pine);
+}
+.season-label svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+.season-spring svg {
+  color: #b66d69;
+}
+.season-summer svg {
+  color: #657551;
+}
+.season-autumn svg {
+  color: #aa6029;
+}
+.season-winter svg {
+  color: #647d9b;
+}
+@media (max-width: 1140px) and (min-width: 901px) {
+  .welcome-start .btn {
+    padding: 0 7px;
+    min-height: 50px;
+    font-size: 14px;
   }
-  .welcome .welcome-main {
-    padding: 16px 0 14px;
+  .welcome-start .btn svg.lucide {
+    width: 19px;
+    height: 19px;
   }
-  .intro {
-    margin-bottom: 28px;
-  }
-  .intro h1 {
-    font-size: clamp(27px, 2.6vw, 36px);
-  }
-  .intro p {
-    font-size: 20px;
-    margin-top: 5px;
-  }
-  .sample-switch {
-    margin: 0 0 14px;
-  }
-  .start-actions .btn {
-    min-height: 51px;
-  }
-  .welcome .local-line {
-    margin-top: 6px;
+  .intro-detail {
+    font-size: 14px;
+    letter-spacing: 0;
   }
 }
-@media (min-width: 701px) and (max-width: 1000px) {
-  .site-header {
-    width: 92%;
-  }
-  .welcome .welcome-main {
-    width: 92%;
-  }
-  .brand-en {
-    font-size: 10px;
-  }
-}
-@media (max-width: 700px) {
+@media (max-width: 900px), (max-aspect-ratio: 10/11) {
   .site-header {
     width: calc(100% - 42px);
     padding: 12px 0;
@@ -457,7 +476,7 @@
     gap: 0;
   }
   .site-header nav button {
-    width: 42px;
+    width: 44px;
     gap: 0;
   }
   .site-header nav button svg {
@@ -473,8 +492,8 @@
     height: 44px;
   }
   .brand > svg {
-    width: 32px;
     height: 32px;
+    width: 32px;
   }
   .brand-title {
     font-size: 23px;
@@ -487,104 +506,91 @@
     margin-left: 1px;
   }
   .welcome .welcome-main {
-    width: min(calc(100% - 44px), 440px);
-    padding: clamp(7px, 1.8svh, 24px) 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    text-align: center;
+    width: min(calc(100% - 38px), 615px);
+    padding: 8px 0 0;
   }
-  .intro {
-    margin-bottom: clamp(18px, 3.15svh, 33px);
+  .welcome .intro {
+    align-self: center;
+    margin-bottom: clamp(16px, 3svh, 31px);
   }
   .intro h1 {
-    font-size: clamp(20px, 5.5vw, 27px);
-    letter-spacing: 0.08em;
+    font-size: clamp(20px, 6.25vw, 36px);
+    letter-spacing: 0.055em;
+    padding-left: 0.82em;
     white-space: nowrap;
   }
+  .intro h1 span {
+    display: inline;
+  }
   .intro p {
-    font-size: 17px;
-    letter-spacing: 0.02em;
+    font-size: clamp(17px, 4.6vw, 25px);
     margin-top: 5px;
   }
+  .intro-detail {
+    display: none;
+  }
   .showcase {
-    --gap: 10px;
-    --caption: 0px;
+    width: 100%;
   }
-  .samples {
-    grid-template-columns: 1fr;
-    gap: var(--gap);
+  .cover-print {
+    --border: 7px;
   }
-  .sample {
-    position: relative;
+  .cover-print .sample {
+    height: min(115vw, max(198px, calc(100svh - var(--safe-top) - var(--safe-bottom) - 380px)), 650px);
   }
-  .sample .example-img {
-    aspect-ratio: auto;
-    height: clamp(163px, min(25.5svh, 61vw), 290px);
+  .sample .wipe img {
+    object-position: 21% 50%;
   }
-  .sample .example-img img {
-    object-position: 50% 72%;
-  }
-  .sample .example-img:after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0;
-    height: 26%;
-    background: linear-gradient(transparent, #19191266);
-    pointer-events: none;
-  }
-  .sample figcaption {
-    position: absolute;
-    bottom: 10px;
-    left: 13px;
-    right: 13px;
-    color: #fffef6;
+  .sample-dates {
     font-size: 11px;
-    pointer-events: none;
-    height: 18px;
-    padding: 0;
-    letter-spacing: 0.04em;
-    text-shadow: 0 1px 4px #0007;
+    padding: 0 13px 12px;
   }
-  .sample .sample-date,
-  .sample .sample-time {
-    gap: 6px;
+  .sample .compare-btn {
+    right: 6px;
+    top: 6px;
   }
-  .sample .sample-time,
-  .sample .sample-date i {
-    color: inherit;
-    font-size: 11px;
-  }
-  .sample-date svg.lucide,
-  .sample-time svg.lucide {
-    width: 14px;
-    height: 14px;
-  }
-  .samples .compare-btn {
+  .sample .wipe-divider span {
     width: 44px;
     height: 44px;
   }
-  .samples .compare-btn svg.lucide {
-    width: 19px;
-    height: 19px;
-  }
   .sample-switch {
-    margin: 4px auto clamp(7px, 1.4svh, 20px);
+    height: 54px;
+    margin-inline: -5px;
   }
-  .sample-switch .icon-btn {
-    width: 40px;
-    height: 40px;
+  .season-pair {
+    gap: 8px;
   }
-  .dots i {
-    width: 5px;
-    height: 5px;
+  .season-pair > i {
+    max-width: 40px;
   }
-  .dots button[aria-pressed='true'] i {
-    width: 18px;
+  .season-label {
+    gap: 5px;
+    font-size: 16px;
+  }
+  .season-pair > span {
+    font-size: 12px;
+  }
+  .season-pair > span b {
+    font-size: 14px;
+  }
+  .welcome-start {
+    align-self: center;
+    margin-top: clamp(20px, 3.5svh, 35px);
+    max-width: 460px;
   }
   .start-actions.actions {
     gap: 10px;
   }
   .start-actions .btn {
-    font-size: 14px;
-    min-height: 50px;
-    padding-inline: 9px;
+    font-size: 15px;
+    min-height: 52px;
+    padding-inline: 8px;
     gap: 8px;
   }
   .start-actions .btn svg {
@@ -592,9 +598,9 @@
     height: 20px;
   }
   .welcome .local-line {
-    font-size: 11px;
-    margin-top: 5px;
-    min-height: 38px;
+    font-size: 12px;
+    margin-top: 6px;
+    min-height: 44px;
   }
   .ideas {
     grid-template-columns: repeat(2, 1fr);
@@ -604,166 +610,159 @@
     aspect-ratio: 1;
   }
 }
-@media (max-height: 715px) and (max-width: 700px) {
-  .site-header {
-    padding-block: 7px;
-  }
-  .welcome .welcome-main {
-    padding: 4px 0 0;
-  }
-  .intro {
-    margin-bottom: 16px;
-  }
-  .intro p {
-    margin-top: 2px;
-  }
-  .sample-switch {
-    margin: 0 auto 3px;
-  }
-  .sample .example-img {
-    height: clamp(146px, 25svh, 178px);
-  }
-  .welcome.page {
-    padding-bottom: max(var(--safe-bottom), 6px);
-  }
-}
 @media (max-width: 365px) {
   .brand-en {
     display: none;
   }
-  .welcome .welcome-main {
+  .site-header {
     width: calc(100% - 32px);
   }
+  .welcome .welcome-main {
+    width: calc(100% - 28px);
+  }
   .intro h1 {
-    font-size: 19px;
-    letter-spacing: 0.05em;
+    font-size: 20px;
+  }
+  .season-pair {
+    gap: 3px;
   }
   .start-actions .btn {
-    font-size: 13px;
-    min-height: 48px;
-    gap: 6px;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .season-label svg.lucide {
+    width: 15px;
+    height: 15px;
   }
 }
-
-@media (min-width: 701px) and (min-height: 801px) and (max-height: 940px) {
+@media (max-height: 740px) and (max-width: 900px) {
+  .welcome.page {
+    padding-bottom: max(var(--safe-bottom), 4px);
+  }
   .site-header {
-    padding-block: clamp(16px, calc(9svh - 55px), 32px);
+    padding-block: 6px;
   }
   .welcome .welcome-main {
-    padding: 12px 0 24px;
+    padding-top: 0;
   }
-  .intro {
-    margin-bottom: clamp(31px, calc(10svh - 48px), 45px);
+  .welcome .intro {
+    margin-bottom: 14px;
+  }
+  .intro p {
+    margin-top: 1px;
+  }
+  .cover-print .sample {
+    height: max(174px, calc(100svh - var(--safe-top) - var(--safe-bottom) - 313px));
+  }
+  .sample-switch {
+    height: 46px;
+  }
+  .welcome-start {
+    margin-top: 18px;
+  }
+  .welcome-start .btn {
+    min-height: 48px;
+  }
+  .welcome .local-line {
+    margin-top: 1px;
+    font-size: 11px;
   }
 }
-@media (max-height: 600px) and (max-width: 365px) {
-  .sample .example-img {
-    height: max(133px, 25svh);
-  }
-}
-@media (min-width: 540px) and (max-height: 540px) and (orientation: landscape) {
+@media (min-width: 540px) and (max-height: 550px) and (orientation: landscape) {
   .welcome.page {
-    padding-bottom: max(5px, var(--safe-bottom));
+    padding-bottom: max(3px, var(--safe-bottom));
   }
   .welcome .site-header {
-    width: 91%;
+    width: 93%;
     padding: 2px 0;
   }
   .welcome .site-header nav button > span,
-  .welcome .site-header .nav-rule {
+  .welcome .nav-rule,
+  .welcome .brand-en {
     display: none;
   }
   .welcome .site-header nav {
-    gap: 1px;
+    gap: 0;
   }
   .welcome .site-header nav button {
-    width: 42px;
-  }
-  .welcome .brand {
-    gap: 8px;
-  }
-  .welcome .brand-title {
-    font-size: 21px;
+    width: 44px;
   }
   .welcome .brand > svg {
     height: 30px;
     width: 30px;
   }
-  .welcome .brand-en {
-    display: inline-block;
-    font-size: 9px;
-  }
-  .welcome .welcome-main {
-    width: min(89%, 126svh);
-    padding: 2px 0 0;
-  }
-  .welcome .intro h1 {
+  .welcome .brand-title {
     font-size: 21px;
   }
-  .welcome .intro p {
-    display: none;
+  .welcome .welcome-main {
+    display: grid;
+    grid-template-columns: minmax(210px, 0.84fr) minmax(270px, 1.24fr);
+    grid-template-rows: auto auto;
+    column-gap: 2.5%;
+    row-gap: 12px;
+    width: 94%;
+    padding: 0;
   }
   .welcome .intro {
-    margin: 0 auto 9px;
+    align-self: end;
+    margin: 0;
   }
-  .showcase {
-    --gap: 12px;
-    --caption: 0px;
+  .intro h1 {
+    font-size: clamp(19px, 3.3vw, 28px);
+    letter-spacing: 0.02em;
+    line-height: 1.42;
   }
-  .samples {
-    grid-template-columns: 1fr 1fr;
+  .intro h1 span {
+    display: block;
   }
-  .sample {
-    position: relative;
+  .intro p {
+    font-size: 17px;
+    margin-top: 4px;
   }
-  .sample .example-img {
-    height: auto;
-    aspect-ratio: 1.5;
+  .intro-detail {
+    display: none;
   }
-  .sample figcaption {
-    position: absolute;
-    bottom: 7px;
-    left: 10px;
-    right: 10px;
-    pointer-events: none;
-    height: 18px;
-    color: #fffef6;
-    font-size: 10px;
-    font-weight: 400;
-    text-shadow: 0 1px 4px #000;
+  .welcome-start {
+    margin-top: 0;
+    align-self: start;
   }
-  .sample .sample-date,
-  .sample .sample-time {
+  .welcome-start .start-actions {
     gap: 5px;
   }
-  .sample .sample-time,
-  .sample .sample-date i {
-    color: inherit;
-    font-size: 10px;
-  }
-  .sample-date svg.lucide,
-  .sample-time svg.lucide {
-    width: 12px;
-    height: 12px;
-  }
-  .samples .compare-btn {
-    height: 40px;
-    width: 40px;
-  }
-  .sample-switch {
-    margin: 0 auto;
-  }
-  .sample-switch .icon-btn,
-  .sample-switch .dots button {
-    height: 38px;
-  }
-  .start-actions .btn {
+  .welcome-start .btn {
+    font-size: 12px;
     min-height: 44px;
-    font-size: 14px;
+    gap: 4px;
+    padding-inline: 3px;
+    letter-spacing: 0;
+  }
+  .welcome-start .btn svg.lucide {
+    height: 16px;
+    width: 16px;
   }
   .welcome .local-line {
-    min-height: 29px;
+    min-height: 36px;
+    margin-top: 0;
+  }
+  .cover-print {
+    --border: 5px;
+  }
+  .cover-print .sample {
+    height: clamp(102px, calc(100svh - var(--safe-bottom) - 128px), 325px);
+  }
+  .sample .wipe img {
+    object-position: center 65%;
+  }
+  .sample-switch {
+    height: 44px;
+  }
+  .season-label {
+    font-size: 15px;
+  }
+  .season-pair {
+    gap: 3px;
+  }
+  .season-pair > span {
     font-size: 11px;
-    margin-top: 3px;
   }
 }

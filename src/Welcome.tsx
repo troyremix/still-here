@@ -1,4 +1,4 @@
-import { useState, useRef, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import {
   ArrowLeftRight,
   ChevronLeft,
@@ -8,14 +8,12 @@ import {
   Snowflake,
   SunMedium,
   LockKeyhole,
-  Sunrise,
-  Sunset,
+  Maximize2,
   Play,
   Pause,
 } from 'lucide-react'
 import { Header, IconButton, StartActions, Sheet, useApp } from './ui'
-import { clamp } from './model'
-import { useEffect } from 'react'
+import { dayCount, clamp } from './model'
 
 const seasons = [
   { img: 'spring', name: '春', date: '2025.04.06', time: '08:12', color: '#d5b2a6', icon: <Flower /> },
@@ -32,33 +30,30 @@ const pairs = [
 ]
 const alt = (i: number) => '同一扇窗的' + seasons[i].name + '天，AI 生成示例'
 
-function Sample({ i, open }: { i: number; open: () => void }) {
-  const s = seasons[i]
-  return (
-    <figure className={'sample sample-' + s.img}>
-      <button className="example-img" onClick={open} aria-label={'查看' + s.name + '日样片'}>
-        <img key={i} src={image(i)} alt={alt(i)} fetchPriority="high" draggable={false} />
-      </button>
-      <figcaption>
-        <span className="sample-date">
-          <i>{s.icon}</i>
-          {s.date}
-        </span>
-        <span className="sample-time">
-          {s.time < '12:00' ? <Sunrise /> : <Sunset />}
-          {s.time}
-        </span>
-      </figcaption>
-    </figure>
-  )
-}
-
-export function Wipe({ first, second }: { first: ReactNode; second: ReactNode }) {
+export function Wipe({
+  first,
+  second,
+  dates,
+}: {
+  first: ReactNode
+  second: ReactNode
+  dates?: [string, string]
+}) {
   const [position, setPosition] = useState(50)
+  function slide(target: HTMLInputElement, x: number) {
+    const bounds = target.getBoundingClientRect()
+    setPosition(clamp(Math.round(((x - bounds.left) / bounds.width) * 100), 0, 100))
+  }
   return (
     <div className="wipe">
       <div>{second}</div>
       <div style={{ clipPath: 'inset(0 ' + (100 - position) + '% 0 0)' }}>{first}</div>
+      {dates && (
+        <span aria-hidden className="sample-dates">
+          <span style={{ opacity: clamp((position - 31) / 6, 0, 1) }}>{dates[0]}</span>
+          <span style={{ opacity: clamp((69 - position) / 6, 0, 1) }}>{dates[1]}</span>
+        </span>
+      )}
       <i className="wipe-divider" style={{ left: position + '%' }}>
         <span>
           <ArrowLeftRight />
@@ -67,6 +62,16 @@ export function Wipe({ first, second }: { first: ReactNode; second: ReactNode })
       <input
         type="range"
         aria-label="滑动对比"
+        aria-valuetext={'左图 ' + position + '%，右图 ' + (100 - position) + '%'}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return
+          e.preventDefault()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          slide(e.currentTarget, e.clientX)
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) slide(e.currentTarget, e.clientX)
+        }}
         min="0"
         max="100"
         value={position}
@@ -168,19 +173,27 @@ function Examples({
   )
 }
 
+function Season({ index, open }: { index: number; open: () => void }) {
+  const s = seasons[index]
+  return (
+    <button className={'season-label season-' + s.img} onClick={open} aria-label={'查看' + s.name + '日样片'}>
+      {s.icon}
+      <span>{s.name}</span>
+    </button>
+  )
+}
+
 export function Welcome() {
   const app = useApp()
   const [page, setPage] = useState(0)
   const [show, setShow] = useState<{ index: number; split: boolean }>()
   const [a, b] = pairs[page]
-  const drag = useRef({ x: 0, y: 0, swiped: false })
+  const days = dayCount(seasons[a].date.replaceAll('.', '-'), seasons[b].date.replaceAll('.', '-'))
   const move = (d: number) => setPage((p) => (p + d + pairs.length) % pairs.length)
-  const open = (index: number, split = false) => {
-    if (!drag.current.swiped) setShow({ index, split })
-  }
+  const open = (index: number, split = false) => setShow({ index, split })
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open]') || e.target instanceof HTMLInputElement) return
       if (e.key === 'ArrowLeft') move(-1)
       if (e.key === 'ArrowRight') move(1)
     }
@@ -193,62 +206,56 @@ export function Welcome() {
       <main className="welcome-main">
         <div className="intro">
           <h1>
-            把今天，拍在昨天的位置<span>。</span>
+            <span>把今天，</span>
+            <span>
+              拍在昨天的位置<em>。</em>
+            </span>
           </h1>
-          <p>Same place. Different days.</p>
+          <p lang="en">Same place. Different days.</p>
+          <div className="intro-detail">
+            把旧照片叠在取景框里，
+            <br />
+            回到同一个角度，拍下新的风景。
+          </div>
         </div>
         <section className="showcase" aria-label="四季复拍样片" role="region">
-          <div
-            className="samples"
-            onPointerDown={(e) => {
-              drag.current = { x: e.clientX, y: e.clientY, swiped: false }
-            }}
-            onPointerUp={(e) => {
-              const dist = e.clientX - drag.current.x
-              if (
-                Math.abs(dist) > clamp(e.currentTarget.clientWidth * 0.12, 35, 80) &&
-                Math.abs(dist) > Math.abs(e.clientY - drag.current.y)
-              ) {
-                move(dist < 0 ? 1 : -1)
-                drag.current.swiped = true
-                setTimeout(() => {
-                  drag.current.swiped = false
-                }, 150)
-              }
-            }}
-          >
-            <Sample i={a} open={() => open(a)} />
-            <Sample i={b} open={() => open(b)} />
-            <IconButton label="滑动对比两张样片" className="compare-btn" onClick={() => open(a, true)}>
-              <ArrowLeftRight />
-            </IconButton>
-          </div>
-          <div className="sample-switch">
-            <IconButton label="上一组样片" onClick={() => move(-1)}>
-              <ChevronLeft />
-            </IconButton>
-            <div className="dots">
-              {pairs.map((_, i) => (
-                <button
-                  key={i}
-                  aria-label={'第 ' + (i + 1) + ' 组样片'}
-                  aria-pressed={i === page}
-                  onClick={() => setPage(i)}
-                >
-                  <i />
-                </button>
-              ))}
+          <figure className="cover-print">
+            <div className="sample" key={page}>
+              <Wipe
+                dates={[seasons[a].date, seasons[b].date]}
+                first={<img src={image(a)} alt={alt(a)} fetchPriority="high" draggable={false} />}
+                second={<img src={image(b)} alt={alt(b)} fetchPriority="high" draggable={false} />}
+              />
+              <IconButton label="滑动对比两张样片" className="compare-btn" onClick={() => open(a, true)}>
+                <Maximize2 />
+              </IconButton>
             </div>
-            <IconButton label="下一组样片" onClick={() => move(1)}>
-              <ChevronRight />
-            </IconButton>
-          </div>
+            <figcaption className="sample-switch">
+              <IconButton label="上一组样片" onClick={() => move(-1)}>
+                <ChevronLeft />
+              </IconButton>
+              <div className="season-pair">
+                <Season index={a} open={() => open(a)} />
+                <i style={{ backgroundColor: seasons[a].color }} />
+                <span aria-live="polite">
+                  相隔 <b>{days}</b> 天
+                </span>
+                <i style={{ backgroundColor: seasons[b].color }} />
+                <Season index={b} open={() => open(b)} />
+              </div>
+              <IconButton label="下一组样片" onClick={() => move(1)}>
+                <ChevronRight />
+              </IconButton>
+            </figcaption>
+          </figure>
         </section>
-        <StartActions />
-        <button className="local-line" onClick={() => app.popup('settings')}>
-          <LockKeyhole />
-          免登录，照片仅保存在本机
-        </button>
+        <div className="welcome-start">
+          <StartActions />
+          <button className="local-line" onClick={() => app.popup('settings')}>
+            <LockKeyhole />
+            免登录，照片仅保存在本机
+          </button>
+        </div>
       </main>
       {show && (
         <Examples initial={show.index} split={show.split} pair={[a, b]} close={() => setShow(undefined)} />

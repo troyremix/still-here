@@ -1,0 +1,177 @@
+// Serve two releases on the same loopback origin. Each engine uses a new
+// disposable browser profile. The only photos here are the public demo ZIP.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname } from 'node:path'
+import { chromium, webkit } from '@playwright/test'
+
+const revision = process.argv[2] || 'origin/gh-pages'
+const prior = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'], {
+  encoding: 'utf8',
+}).trim()
+const scope = '/still-here/'
+const types = {
+  '.js': 'text/javascript',
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain',
+}
+function file(current, name) {
+  return current
+    ? readFileSync('dist-pages/' + name)
+    : execFileSync('git', ['show', prior + ':' + name], {
+        maxBuffer: 12 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+}
+assert(
+  !file(false, 'sw.js').equals(file(true, 'sw.js')),
+  '两个版本的离线缓存相同，请指定要测试的旧 gh-pages 提交。',
+)
+let current = false
+const host = createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost')
+  if (url.pathname === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html' })
+    return res.end('<!doctype html><title>Release check</title>')
+  }
+  const name = url.pathname.slice(scope.length) || 'index.html'
+  if (
+    url.pathname.startsWith(scope) &&
+    /^(?:(?:assets|images|fonts)\/)?[\w.-]+$/.test(name) &&
+    types[extname(name)]
+  ) {
+    try {
+      const content = file(current, name)
+      res.writeHead(200, { 'Content-Type': types[extname(name)], 'Cache-Control': 'no-store' })
+      return res.end(content)
+    } catch {
+      /* A release may not have a particular asset. */
+    }
+  }
+  res.writeHead(404).end()
+})
+await new Promise((resolve, reject) => {
+  host.once('error', reject)
+  host.listen(0, '127.0.0.1', resolve)
+})
+const base = 'http://127.0.0.1:' + host.address().port + scope
+async function snapshot() {
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open('still-here-local')
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  try {
+    const keys = ['books', 'frames', 'originals', 'thumbs']
+    const tx = db.transaction(keys)
+    const data = await Promise.all(
+      keys.map(
+        (k) =>
+          new Promise((resolve, reject) => {
+            const r = tx.objectStore(k).getAll()
+            r.onsuccess = () => resolve(r.result)
+            r.onerror = () => reject(r.error)
+          }),
+      ),
+    )
+    for (const files of data.slice(2)) {
+      for (const row of files) {
+        row.bytes = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', row.bytes)))
+      }
+    }
+    return data
+  } finally {
+    db.close()
+  }
+}
+async function verify(engine) {
+  current = false
+  const browser = await engine.launch({
+    executablePath:
+      engine === chromium && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : engine.executablePath(),
+  })
+  try {
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      locale: 'zh-CN',
+      viewport: { width: 390, height: 844 },
+    })
+    const errors = []
+    context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)))
+    console.log(engine.name() + ' 在旧版本中创建测试摄影书…')
+    const old = await context.newPage()
+    const tap = (name) => old.getByRole('button', { name, exact: true }).first().click()
+    await old.goto(base)
+    await old.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await tap('设置')
+    await tap('从备份恢复')
+    const pick = old.waitForEvent('filechooser')
+    await tap('选择备份文件')
+    await (await pick).setFiles('docs/examples/Still-Here-Four-Seasons.zip')
+    await tap('确认恢复')
+    await old.locator('.album-image img').waitFor()
+    const before = await old.evaluate(snapshot)
+    assert.deepEqual(
+      before.map((a) => a.length),
+      [1, 4, 4, 4],
+    )
+    assert.equal(before[0][0].anchors.length, 2)
+    const link = old.url()
+    console.log(engine.name() + ' 保持旧页面打开，安装新版离线缓存…')
+    current = true
+    await old.evaluate(async () => {
+      const sw = await navigator.serviceWorker.ready
+      await sw.update()
+    })
+    await old.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
+    console.log(engine.name() + ' 关闭旧版后重新打开原地址…')
+    // Inspect worker activation from outside the app's scope. Opening a
+    // new client too early can keep the old service worker in control.
+    const app = await context.newPage()
+    await app.goto(new URL('/', base).href)
+    await old.close()
+    await app.waitForFunction(async (scope) => {
+      const registration = await navigator.serviceWorker.getRegistration(scope)
+      return registration?.active?.state === 'activated' && !registration.waiting && !registration.installing
+    }, base)
+    await app.goto(link)
+    console.log(
+      engine.name() +
+        ' 已载入 ' +
+        (await app.evaluate(() => Array.from(document.scripts, (s) => s.src.split('/').pop()).join(', '))),
+    )
+    await app.locator('.album-image img').waitFor()
+    await app.locator('.contact-strip img').first().waitFor()
+    await app.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await context.setOffline(true)
+    await app.reload()
+    await app.locator('.album-image img').waitFor()
+    await app.waitForFunction(() => document.querySelectorAll('.contact-strip img').length === 4)
+    assert.deepEqual(await app.evaluate(snapshot), before)
+    assert.deepEqual(errors, [])
+    console.log(
+      engine.name() +
+        ' 从 ' +
+        prior.slice(0, 7) +
+        ' 升级、重新打开和离线复查已通过。书籍、照片信息、参考点、原片和预览均一致。',
+    )
+  } finally {
+    await browser.close()
+  }
+}
+try {
+  for (const engine of [chromium, webkit]) await verify(engine)
+} finally {
+  host.close()
+  host.closeAllConnections()
+}

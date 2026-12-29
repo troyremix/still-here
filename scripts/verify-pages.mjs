@@ -71,6 +71,9 @@ async function checkBrowser(engine) {
     await context.setOffline(true)
     await page.reload()
     await page.waitForFunction(() => document.querySelector('.sample img')?.naturalWidth > 0)
+    const slider = page.locator('.sample .wipe input')
+    await slider.press('End')
+    assert.equal(await slider.inputValue(), '100')
     await tap('设置')
     await tap('从备份恢复')
     const chooser = page.waitForEvent('filechooser')
@@ -82,6 +85,11 @@ async function checkBrowser(engine) {
     await tap('再拍一张')
     await page.locator('.ghost img').waitFor()
     assert.equal(await page.locator('.viewfinder .target').count(), 2)
+    await tap('轮廓')
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('.viewfinder .outline-ghost')
+      return canvas?.width > 300 && +getComputedStyle(canvas).opacity > 0
+    })
     await tap('拍摄')
     await page.locator('.edit-image img').waitFor()
     await tap('留下这张')
@@ -89,7 +97,9 @@ async function checkBrowser(engine) {
     await tap('制作对照页')
     await page.locator('.pair-sheet img').waitFor()
     assert.deepEqual(errors, [])
-    console.log(engine.name() + ' 已通过线上启动、离线重开、示例恢复、虚拟复拍和对照页检查。')
+    console.log(
+      engine.name() + ' 已通过线上启动、离线重开、滑动样片、旧版恢复、局部与轮廓残影、虚拟复拍和对照页检查。',
+    )
   } finally {
     await browser.close()
   }
