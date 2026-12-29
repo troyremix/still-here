@@ -2,7 +2,7 @@
 
 把今天，拍在昨天的位置。
 
-**[在手机上打开照旧](https://troyremix.github.io/still-here/)**　·　[开发计划](docs/DEVELOPMENT_PLAN.md)　·　[开发日志](docs/DEVELOPMENT_LOG.md)　·　[部署与回滚](docs/DEPLOYMENT.md)　·　[真机验收](docs/DEVICE_QA.md)
+**[在手机上打开照旧](https://troyremix.github.io/still-here/)**　·　[开发计划](docs/DEVELOPMENT_PLAN.md)　·　[产品研究](docs/PRODUCT_RESEARCH.md)　·　[开发日志](docs/DEVELOPMENT_LOG.md)　·　[部署与回滚](docs/DEPLOYMENT.md)　·　[真机验收](docs/DEVICE_QA.md)
 
 照旧是一款手机优先的同机位复拍网页应用。它把过去的一张照片半透明地叠在相机上，帮助你回到熟悉的构图。每个地点可以拥有一本独立的摄影书。
 
@@ -13,6 +13,15 @@
 上图均为应用运行截图，取景使用模拟视频流和 AI 生成的四季样片。
 
 ## 用手机开始
+
+<details>
+<summary>在电脑上查看仓库时，展开二维码，用手机扫码打开照旧</summary>
+
+<a href="https://troyremix.github.io/still-here/"><img src="docs/open-on-phone.png" width="164" height="164" alt="打开照旧的 GitHub Pages 网址" /></a>
+
+[https://troyremix.github.io/still-here/](https://troyremix.github.io/still-here/)
+
+</details>
 
 1. 用 Safari 或 Chrome 打开 HTTPS 网站。可以先点两张示例照片之间的双向箭头，拖动分隔线看同一扇窗的春秋变化。
 2. 点「开始拍摄」，允许访问相机。也可以点「从相册导入」。第一张确认保存的照片将成为基准照。选好竖幅 3∶4 或横幅 4∶3，这本书会沿用同一画幅。

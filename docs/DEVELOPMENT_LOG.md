@@ -42,6 +42,14 @@
 - 新增安装元数据及子目录测试。`PAGES_BASE_PATH=/still-here/ npm test` 在 Chromium、WebKit 下共通过 26 个测试执行项。正式站点返回 HTTP 200，首次 Pages 工作流成功。
 - 公开站点为 [https://troyremix.github.io/still-here/](https://troyremix.github.io/still-here/)。旧预览站照片需要通过 ZIP 手动迁移。
 
+## 2026-12-29 · 开发资料与发布检查
+
+- [d6d0fe9](https://github.com/troyremix/still-here/commit/d6d0fe9) 增加开发计划、发布与回滚流程、真机验收表、四季示例书和对照页。示例 ZIP 已从公开仓库重新下载并核对一致。README 还提供了可扫描打开正式站的二维码。另整理了 [Gloam 等产品的参考依据](PRODUCT_RESEARCH.md)。
+- 增加 `npm run verify:pages`。首次正式部署的 26 个文件均与本地构建逐字节一致。在独立的 Chromium 和 WebKit 中通过正式网址打开，断网重新加载，再恢复 4 张示例照片，核对两个参照点，使用虚拟摄像头保存第 5 张，成功打开对照页。两个浏览器都未观察到未捕获的页面异常。
+- [3c256c7](https://github.com/troyremix/still-here/commit/3c256c7) 调整构建依赖。生产依赖审计通过，最初的完整审计指出 Workbox 构建工具下的 `glob` 和 `minimatch` 依赖链有中等风险告警。仅在 `workbox-build` 范围固定 `glob@14.0.9`，全新安装后完整审计和生产审计均为 0。调整前后的 Pages 构建逐字节相同。
+- 根路径构建的清单图标曾被重复加入离线缓存列表。由统一的 PNG 匹配规则收集，保留 Web App Manifest 中的图标声明。
+- 以上更改未改变摄影书数据库或备份格式。iPhone 和 Android 真机项目保留为待测。
+
 ## 后续记录模板
 
 每次涉及用户数据、构图、浏览器兼容或发布行为的修改，新增一个有日期的记录，并标注是否完成真机测试。

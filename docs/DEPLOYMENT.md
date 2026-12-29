@@ -29,6 +29,8 @@ npm run dev
 
 本地开发默认使用根目录。需要拍摄时从 localhost 或可信的 HTTPS 入口打开。生产环境使用 Safari 17 作为构建目标。
 
+`package.json` 的 `overrides` 仅固定构建工具 `workbox-build` 所使用的 `glob` 版本，用于处理传递依赖审计告警。将来升级 Workbox 时，在独立目录评估能否移除此覆盖。运行 `npm ci`、`npm audit`、根目录和项目子目录测试，并检查生成的离线资源清单。
+
 ## 验证后发布
 
 以下命令在仓库根目录执行。基本检查和 Pages 构建可以在没有 GitHub 写入权限的环境运行。
@@ -70,7 +72,7 @@ npm run verify:pages
 
 `site-path.ts` 负责校验路径。Vite 的 `base`、PWA 的 `id`、`start_url`、`scope` 和 Workbox 导航回退都要一致。动态图片使用 `import.meta.env.BASE_URL`。普通 `npm run build` 默认部署在 `/`，输出到 `dist/`。`npm run build:pages` 默认部署在 `/still-here/`，输出到 `dist-pages/`。
 
-改用其他仓库名时，可通过 `PAGES_BASE_PATH` 明确指定新路径，路径必须以斜线起止。预览、测试和发布需保持同一个值。线上验证脚本的 `PAGES_URL` 可以覆盖完整的 HTTPS 地址。自定义域名或更换仓库还应检查 Pages 的域名配置与 HTTPS 证书。
+改用其他仓库名时，可通过 `PAGES_BASE_PATH` 明确指定新路径，路径必须以斜线起止。预览、测试和发布需保持同一个值。线上验证脚本的 `PAGES_URL` 可以覆盖完整的 HTTPS 地址。自定义域名或更换仓库还应检查 Pages 的域名配置与 HTTPS 证书。同步更新 README、验证脚本和 [手机二维码](open-on-phone.png)，解码确认网址与新入口一致。
 
 **照片迁移**　域名变化会改变浏览器存储来源。请先让用户在旧站导出 ZIP，在新站恢复并检查照片，再停用旧入口。同一 `github.io` 域名下的不同项目属于同一个 Web 源，路径本身不能隔离 IndexedDB。需要更强隔离或长期保存私人照片时，建议使用专属域名，且只在此域名下部署可信代码。
 
