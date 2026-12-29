@@ -35,7 +35,7 @@ export async function first(
   p: Page,
   { anchors = false, dusk = false, portrait = false, title = '窗外的四季' } = {},
 ) {
-  await p.goto('/')
+  await p.goto('./')
   await setFile(p, '从相册导入', 'public/images/spring.webp')
   await p.getByLabel('摄影书名称').fill(title)
   await p.getByLabel('拍摄时间').fill('2025-04-06T08:12')

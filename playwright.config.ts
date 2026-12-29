@@ -1,7 +1,8 @@
 import { defineConfig, webkit } from '@playwright/test'
 import { existsSync } from 'node:fs'
+import { sitePath } from './site-path'
 
-const baseURL = 'http://127.0.0.1:4174'
+const baseURL = 'http://127.0.0.1:4174' + sitePath()
 export default defineConfig({
   testDir: './tests',
   workers: 2,

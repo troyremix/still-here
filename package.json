@@ -8,6 +8,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "build:pages": "tsc --noEmit && vite build --mode pages",
+    "preview:pages": "vite preview --mode pages",
+    "deploy:pages": "npm run build:pages && gh-pages -d dist-pages --nojekyll",
     "format": "prettier --write src tests *.ts index.html package.json tsconfig.json",
     "check": "tsc --noEmit && prettier --check src tests *.ts index.html package.json tsconfig.json"
   },
@@ -31,6 +34,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "gh-pages": "^6.3.0",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^7.3.8",

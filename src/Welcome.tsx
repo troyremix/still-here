@@ -23,7 +23,7 @@ const seasons = [
   { img: 'autumn', name: '秋', date: '2025.11.16', time: '16:42', color: '#bb7947', icon: <Leaf /> },
   { img: 'winter', name: '冬', date: '2026.01.24', time: '07:54', color: '#abbccc', icon: <Snowflake /> },
 ]
-const image = (index: number) => '/images/' + seasons[index].img + '.webp'
+const image = (index: number) => import.meta.env.BASE_URL + 'images/' + seasons[index].img + '.webp'
 const pairs = [
   [0, 2],
   [1, 3],

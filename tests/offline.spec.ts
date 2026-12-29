@@ -1,11 +1,12 @@
 import { expect, tap, setFile, test, backup } from './support'
+import { sitePath } from '../site-path'
 
 test('first load caches all local assets and a cold reload works offline', async ({ page: p, context }) => {
   const origins = new Set<string>()
   p.on('request', (r) => {
     if (/^https?:/.test(r.url())) origins.add(new URL(r.url()).origin)
   })
-  await p.goto('/')
+  await p.goto('./')
   await tap(p, '设置')
   await expect(p.locator('.settings-copy')).toContainText('离线资源已就绪', { timeout: 15000 })
   await tap(p, '关闭')
@@ -24,7 +25,7 @@ test('first load caches all local assets and a cold reload works offline', async
   await tap(p, '滑动对比两张样片')
   await tap(p, '看四季')
   await tap(p, '冬')
-  await expect(p.locator('.example-main>img')).toHaveAttribute('src', '/images/winter.webp')
+  await expect(p.locator('.example-main>img')).toHaveAttribute('src', sitePath() + 'images/winter.webp')
   await tap(p, '关闭')
   await tap(p, '摄影灵感')
   await p.getByRole('button', { name: /窗外的四季/ }).click()
@@ -49,7 +50,7 @@ test('camera denial, unreadable file, retry and import', async ({ page: p }) => 
       value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')),
     })
   })
-  await p.goto('/')
+  await p.goto('./')
   await tap(p, '开始拍摄')
   await expect(p.locator('.camera-info h2')).toHaveText('相机权限未开启')
   await tap(p, '重新开启相机')
@@ -69,4 +70,53 @@ test('camera denial, unreadable file, retry and import', async ({ page: p }) => 
   await tap(p, '关闭编辑')
   await tap(p, '放弃')
   await expect(p.locator('.welcome')).toBeVisible()
+})
+
+test('install metadata, images, service worker and cached documents stay inside the project', async ({
+  page,
+  baseURL,
+}) => {
+  const unscoped = new Set<string>()
+  page.on('request', (request) => {
+    if (request.url().startsWith('http') && !request.url().startsWith(baseURL!)) unscoped.add(request.url())
+  })
+  await page.goto('./')
+  await expect(page.locator('.welcome')).toBeVisible()
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const result = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
+    const manifest = await (await fetch(manifestLink.href)).json()
+    const images = [
+      ...manifest.icons.map((icon: { src: string }) => new URL(icon.src, manifestLink.href).href),
+      ...Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"]'), (link) => link.href),
+    ]
+    const decoded = await Promise.all(
+      images.map(async (src) => {
+        const image = new Image()
+        image.src = src
+        await image.decode()
+        return image.naturalWidth
+      }),
+    )
+    return {
+      manifest: manifestLink.href,
+      id: manifest.id,
+      scope: manifest.scope,
+      start: manifest.start_url,
+      worker: registration.active?.scriptURL,
+      workerScope: registration.scope,
+      decoded,
+    }
+  })
+  expect(result).toMatchObject({
+    manifest: baseURL + 'manifest.webmanifest',
+    id: sitePath(),
+    scope: sitePath(),
+    start: sitePath(),
+    worker: baseURL + 'sw.js',
+    workerScope: baseURL,
+  })
+  expect(result.decoded).toEqual(expect.arrayContaining([180, 192, 512]))
+  expect([...unscoped]).toEqual([])
 })
