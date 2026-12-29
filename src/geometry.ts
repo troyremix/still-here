@@ -1,5 +1,14 @@
 import { type Adjustment, clamp } from './model'
 
+// On a dense timeline WebKit may quantize a pointer to whole CSS pixels.
+// Give the end dates about four pixels each, while leaving short books and
+// the midpoint unchanged. Pointer capture can deliver coordinates outside.
+export function timelineIndex(x: number, width: number, total: number) {
+  if (width <= 0 || total <= 1) return 0
+  const inset = clamp(4 - width / total, 0, width / 4)
+  return clamp(Math.floor(((x - inset) / (width - 2 * inset)) * total), 0, total - 1)
+}
+
 // The image center is expressed as a fraction of the output rectangle.
 // Inverse rotate its corners to find the minimum scale without blank edges.
 export function placement(sw: number, sh: number, width: number, height: number, t: Adjustment) {

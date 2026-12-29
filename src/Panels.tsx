@@ -16,6 +16,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
+import { version } from '../package.json'
 import { type Collection, db, failure } from './model'
 import { download, shareSupported } from './exports'
 import { Busy, ErrorLine, IconButton, Row, Sheet, StartActions, useApp, type Popup } from './ui'
@@ -141,7 +142,7 @@ function Settings() {
             : '首次访问需要联网。浏览器完成缓存后即可离线使用。'}
         </p>
       </section>
-      <div className="attribution">照旧 · STILL HERE &nbsp; v1.1</div>
+      <div className="attribution">照旧 · STILL HERE &nbsp; v{version}</div>
     </>
   )
 }

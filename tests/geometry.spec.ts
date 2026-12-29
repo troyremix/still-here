@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { imagePlacement, placement, pinch } from '../src/geometry'
+import { imagePlacement, placement, pinch, timelineIndex } from '../src/geometry'
 import { dayCount, validTime, interval } from '../src/model'
 
 test('the editor and export use the same framing and rotated photos cover all corners', () => {
@@ -40,6 +40,23 @@ test('the editor and export use the same framing and rotated photos cover all co
             }
   expect(maxOverflow).toBeLessThan(1e-7)
   expect(maxError).toBeLessThan(1e-7)
+})
+
+test('time strips keep the first and last date reachable on a phone, including subpixel days', () => {
+  // WebKit reported x = 349 on a 350 px strip when dragging to 99.9%.
+  expect(timelineIndex(349, 350, 365)).toBe(364)
+  for (const width of [276, 335, 350, 352.5, 390, 640]) {
+    for (const total of [1, 2, 4, 10, 100, 365, 2000, 50000]) {
+      expect(timelineIndex(-50, width, total)).toBe(0)
+      expect(timelineIndex(3, width, total)).toBe(0)
+      expect(timelineIndex(width / 2, width, total)).toBe(Math.floor(total / 2))
+      expect(timelineIndex(width - 3, width, total)).toBe(total - 1)
+      expect(timelineIndex(width + 50, width, total)).toBe(total - 1)
+      const indices = Array.from({ length: Math.ceil(width) }, (_, x) => timelineIndex(x, width, total))
+      expect(indices.every((value, i) => !i || value >= indices[i - 1])).toBe(true)
+      if (total <= 100) expect(new Set(indices).size).toBe(total)
+    }
+  }
 })
 
 test('calendar day counts and wall-clock intervals survive leap days and time changes', () => {

@@ -1,6 +1,6 @@
 {
   "name": "still-here",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "照旧 · A local-first rephotography journal",
   "scripts": {
     "pretest": "npm run build",
@@ -13,6 +13,7 @@
     "deploy:pages": "npm run build:pages && gh-pages -d dist-pages --nojekyll --remove \"{**/*,.gitignore,.prettierrc}\"",
     "verify:pages": "node scripts/verify-pages.mjs",
     "verify:upgrade": "node scripts/verify-upgrade.mjs",
+    "verify:year": "node scripts/verify-year.mjs",
     "format": "prettier --write src tests scripts *.ts index.html package.json tsconfig.json",
     "check": "tsc --noEmit && prettier --check src tests scripts *.ts index.html package.json tsconfig.json"
   },

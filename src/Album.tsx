@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, useRef, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, type CSSProperties, type PointerEvent } from 'react'
 import {
   ArrowLeftRight,
   BookOpen,
@@ -51,6 +51,7 @@ import {
   useObjectURL,
 } from './ui'
 import { clearPreviews, preview } from './imaging'
+import { timelineIndex } from './geometry'
 import { single, diptych } from './exports'
 import { FileActions, LocalNotice } from './Panels'
 import { Wipe } from './Welcome'
@@ -99,6 +100,10 @@ export function Album({
     hold(false)
     play(false)
     setActive(frames[clamp(n, 0, total - 1)].id)
+  }
+  const seek = (e: PointerEvent<HTMLInputElement>) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect()
+    go(timelineIndex(e.clientX - left, width, total))
   }
   const lock = useRef(false)
   const removing = useRef(false)
@@ -301,13 +306,11 @@ export function Album({
               onPointerDown={(e) => {
                 e.preventDefault()
                 e.currentTarget.setPointerCapture(e.pointerId)
-                const rect = e.currentTarget.getBoundingClientRect()
-                go(Math.floor(((e.clientX - rect.left) / rect.width) * total))
+                seek(e)
               }}
               onPointerMove={(e) => {
                 if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-                const rect = e.currentTarget.getBoundingClientRect()
-                go(Math.floor(((e.clientX - rect.left) / rect.width) * total))
+                seek(e)
               }}
             />
           </div>
