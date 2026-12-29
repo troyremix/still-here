@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         injectRegister: 'auto',
         scope: base,
+        // The Workbox PNG glob includes the manifest icons at both deployment paths.
+        includeManifestIcons: false,
         manifest: {
           id: base,
           name: '照旧 · Still Here',
