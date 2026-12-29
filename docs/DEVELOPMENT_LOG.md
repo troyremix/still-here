@@ -50,6 +50,27 @@
 - 根路径构建的清单图标曾被重复加入离线缓存列表。由统一的 PNG 匹配规则收集，保留 Web App Manifest 中的图标声明。
 - 以上更改未改变摄影书数据库或备份格式。iPhone 和 Android 真机项目保留为待测。
 
+## 2026-12-29 · 发布复核
+
+[源码 094baaf](https://github.com/troyremix/still-here/commit/094baaf) · [发布 5b5b5ec](https://github.com/troyremix/still-here/commit/5b5b5ec) · [GitHub Pages 构建记录](https://github.com/troyremix/still-here/actions/runs/52563121609) · [线上站点](https://troyremix.github.io/still-here/)
+
+- 采用 `npm run deploy:pages` 发布。GitHub 于 16:25 UTC 报告完成。HTTPS 已开启，首页请求返回 200，26 个线上文件与 `dist-pages/` 逐字节一致。发布分支仅额外保留 `.nojekyll`，移除了首次生成时带入的两个开发配置文件。
+- 检查了 GitHub 上的 64 个源码、文档和素材文件。42 处相对路径指向的文件都在仓库中。从仓库重新下载手机二维码，缩放到 164 和 123 像素见方时仍可解码到正式网址。
+- GitHub 内置 Pages 构建提示其 `actions/upload-artifact@v4` 已由运行环境切换到 Node.js 24。上传和发布均成功。仓库使用分支发布，由 GitHub 维护该工作流。
+
+### 最终验证
+
+| 环境或命令 | 结果 |
+| --- | --- |
+| `npm ci`、`npm run check` | 全新安装、TypeScript 和格式检查通过 |
+| `npm audit`、`npm audit --omit=dev` | 两项均报告 0 条漏洞 |
+| `npm test` | 根路径构建下的 Chromium 与 WebKit 合计 26 项通过 |
+| `PAGES_BASE_PATH=/still-here/ npm test` | 子目录构建下相同的 26 项通过 |
+| 检查上述两份 `sw.js` | 各有 20 条不重复的离线资源记录，文件均存在 |
+| `npm run verify:pages` | 最终发布后再验线上文件。Chromium 和 WebKit 均完成首次启动、离线重开、示例书恢复、虚拟复拍和对照页生成 |
+
+所有浏览器检查使用临时测试资料和虚拟相机。真实多摄像头选镜、HEIC、iOS 分享面板与主屏幕应用之间的数据迁移，按[真机验收表](DEVICE_QA.md)继续验证。
+
 ## 后续记录模板
 
 每次涉及用户数据、构图、浏览器兼容或发布行为的修改，新增一个有日期的记录，并标注是否完成真机测试。
