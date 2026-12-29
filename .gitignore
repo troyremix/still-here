@@ -1,9 +1,0 @@
-node_modules
-dist
-dist-pages
-test-results
-playwright-report
-.DS_Store
-*.local
-*.log
-*.tsbuildinfo
