@@ -2,6 +2,8 @@
 
 把今天，拍在昨天的位置。
 
+**[在手机上打开照旧](https://troyremix.github.io/still-here/)**　·　[开发计划](docs/DEVELOPMENT_PLAN.md)　·　[开发日志](docs/DEVELOPMENT_LOG.md)　·　[部署与回滚](docs/DEPLOYMENT.md)　·　[真机验收](docs/DEVICE_QA.md)
+
 照旧是一款手机优先的同机位复拍网页应用。它把过去的一张照片半透明地叠在相机上，帮助你回到熟悉的构图。每个地点可以拥有一本独立的摄影书。
 
 | 首次打开 | 局部残影取景 | 时间色带回看 |
@@ -38,7 +40,9 @@
 
 书架会在新增照片达到 10 张，或上次导出 / 建书超过 30 天且有新增照片时提示备份。下载操作完成后，请自己确认目标文件确实存在。网站数据可能因清理、隐私模式、系统空间压力或更换设备而丢失。应用申请持久存储，最终结果由浏览器决定。
 
-如随项目取得 `Still-Here-Four-Seasons.zip`，可用同样操作导入四张 AI 生成的演示照片。示例日期和笔记为创作内容。
+想先体验复拍和回看，可以[下载四季示例书 ZIP](https://raw.githubusercontent.com/troyremix/still-here/main/docs/examples/Still-Here-Four-Seasons.zip)，用「从备份恢复」导入四张 AI 生成的演示照片，或直接查看[示例对照页](docs/examples/Still-Here-Then-and-Now.jpg)。示例日期和笔记为创作内容。
+
+曾经在临时预览地址保存过照片，请先从原地址逐本备份，再到[正式站点](https://troyremix.github.io/still-here/)恢复。照片不会随站点发布自动迁移。
 
 ## 本地开发与构建
 
@@ -58,6 +62,17 @@ npm run preview
 ```
 
 `npm run check` 检查 TypeScript 和格式。`npm run build` 输出 `dist/`，其中包括所有字体、样片、应用图标、清单和 Service Worker。可把 `dist/` 的内容原样部署到 HTTPS 站点根目录，不依赖业务后端或 API 密钥。建议让 `index.html`、`sw.js` 和 `registerSW.js` 每次重新验证缓存，带内容指纹的资源使用长期缓存。如站点有权限策略，请为同源顶层页面允许相机。更新后关闭所有旧标签再打开。
+
+### 发布到 GitHub Pages
+
+[正式站点](https://troyremix.github.io/still-here/) 使用项目子目录 `/still-here/`。`main` 分支保存源代码、文档和测试，`gh-pages` 分支只用于发布。推送 `main` 后，代码变更需要再运行发布命令。只修改文档时无需重新发布站点。
+
+```bash
+npm run build:pages
+npm run preview:pages
+```
+
+预览通过后，参照[部署与回滚](docs/DEPLOYMENT.md)完成测试，确认远端仓库，再用 `npm run deploy:pages` 发布。等 GitHub Pages 构建成功后，运行 `npm run verify:pages` 检查线上文件与主要复拍流程，更新[开发日志](docs/DEVELOPMENT_LOG.md)。
 
 ## 验证
 

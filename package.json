@@ -10,9 +10,10 @@
     "preview": "vite preview",
     "build:pages": "tsc --noEmit && vite build --mode pages",
     "preview:pages": "vite preview --mode pages",
-    "deploy:pages": "npm run build:pages && gh-pages -d dist-pages --nojekyll",
-    "format": "prettier --write src tests *.ts index.html package.json tsconfig.json",
-    "check": "tsc --noEmit && prettier --check src tests *.ts index.html package.json tsconfig.json"
+    "deploy:pages": "npm run build:pages && gh-pages -d dist-pages --nojekyll --remove \"{**/*,.gitignore,.prettierrc}\"",
+    "verify:pages": "node scripts/verify-pages.mjs",
+    "format": "prettier --write src tests scripts *.ts index.html package.json tsconfig.json",
+    "check": "tsc --noEmit && prettier --check src tests scripts *.ts index.html package.json tsconfig.json"
   },
   "license": "UNLICENSED",
   "type": "module",
