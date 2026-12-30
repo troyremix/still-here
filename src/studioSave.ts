@@ -13,12 +13,13 @@ import {
 
 // The viewfinder and thumbnail use the same centred cover crop. Keep the full
 // video frame or imported file alongside it so original export remains lossless.
-export async function storeShot(draft: Draft, ratio: number, target?: Book) {
+export async function storeShot(draft: Draft, ratio: number, target?: Book, referenceId?: string) {
   const book = target ?? { ...newBook(dateText(draft.at) + ' · ' + clockText(draft.at)), ratio }
   const { thumb, color } = await thumbnail(draft.original, book.ratio, neutral)
   const frame: Frame = {
     id: uid(),
     bookId: book.id,
+    referenceId,
     at: draft.at,
     created: Date.now(),
     note: '',

@@ -124,7 +124,7 @@ async function verify(engine) {
     })
     const errors = []
     context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)))
-    console.log(engine.name() + ' 在旧版本中创建测试摄影书…')
+    console.log(engine.name() + ' 在旧版本中写入旧格式照片…')
     const old = await context.newPage()
     const tap = (name) => old.getByRole('button', { name, exact: true }).first().click()
     await old.goto(base)
@@ -137,7 +137,7 @@ async function verify(engine) {
     await tap('选择备份文件')
     await (await pick).setFiles('docs/examples/Still-Here-Four-Seasons.zip')
     await tap('确认恢复')
-    await old.locator('.album-image img').waitFor()
+    await old.locator('.album-image img, .in-view img').waitFor()
     const before = await old.evaluate(snapshot)
     assert.deepEqual(
       before.map((a) => a.length),
@@ -181,19 +181,22 @@ async function verify(engine) {
     await app.goto(link)
     const newEntry = await checkEntry(app, true)
     console.log(engine.name() + ' 已核对入口 ' + oldEntry + ' → ' + newEntry)
-    await app.locator('.album-image img').waitFor()
-    await app.locator('.contact-strip img').first().waitFor()
+    await app.locator('.in-view img').waitFor()
+    await app.locator('.filmstrip img').first().waitFor()
+    assert.equal(await app.locator('.viewer').count(), 1)
+    assert.doesNotMatch(await app.locator('body').innerText(), /摄影书|书架/)
     await app.waitForFunction(() => !!navigator.serviceWorker.controller)
     await context.setOffline(true)
     await app.reload()
     await checkEntry(app, true)
-    await app.locator('.album-image img').waitFor()
-    await app.waitForFunction(() => document.querySelectorAll('.contact-strip img').length === 4)
+    await app.locator('.in-view img').waitFor()
+    await app.waitForFunction(() => document.querySelectorAll('.filmstrip img').length === 4)
     assert.deepEqual(await app.evaluate(snapshot), before)
 
     // A restored record must also be available from the new offline camera.
     // Selecting a reference requires no camera permission or database writes.
     await app.goto(base)
+    await app.reload()
     await checkEntry(app, true)
     await app.locator('.studio').waitFor()
     await app.getByRole('button', { name: '复拍', exact: true }).click()
@@ -209,7 +212,7 @@ async function verify(engine) {
       engine.name() +
         ' 从 ' +
         prior.slice(0, 7) +
-        ' 升级、重开、离线复查和复拍选图已通过。书籍、照片信息、参考点、原片和预览均一致。',
+        ' 升级、重开、离线复查和复拍选图已通过。同机位关系、照片信息、参考点、原片和预览均一致。',
     )
   } finally {
     await browser.close()

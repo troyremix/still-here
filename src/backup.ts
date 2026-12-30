@@ -48,7 +48,7 @@ export async function makeArchive({ book, frames }: Collection, progress: Progre
   const manifest = new ZipPassThrough('still-here.json')
   zip.add(manifest)
   const json = strToU8(JSON.stringify(data))
-  if (json.length > 32 * 1024 * 1024) throw new Error('摄影书记录超出备份容量，请单独导出原片。')
+  if (json.length > 32 * 1024 * 1024) throw new Error('照片信息超出备份容量，请单独导出原片。')
   manifest.push(json, true)
   zip.end()
   if (totalSize >= 2 ** 32) throw new Error('已超过单个 ZIP 的 4 GB 上限。请单独导出原片。')
@@ -206,6 +206,7 @@ export async function restore(file: File, progress: Progress) {
   }
   const frames: Frame[] = []
   const assetIds = data.photos.map(() => uid())
+  const remap = new Map(data.photos.map((f, i) => [f.id, assetIds[i]]))
   await db.pending.add({ id, assetIds, created: Date.now() })
   try {
     for (const [i, f] of data.photos.entries()) {
@@ -219,6 +220,7 @@ export async function restore(file: File, progress: Progress) {
       frames.push({
         id: frameId,
         bookId: id,
+        referenceId: f.referenceId && f.referenceId !== f.id ? remap.get(f.referenceId) : undefined,
         width,
         height,
         adjust: f.adjust,

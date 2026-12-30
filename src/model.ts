@@ -41,6 +41,8 @@ export interface Book {
 export interface Frame {
   id: string
   bookId: string
+  // Optional in v1. Resolve only inside this frame’s sequence.
+  referenceId?: string
   // Wall time remains stable when a book is opened in another time zone.
   at: string
   created: number
@@ -164,7 +166,7 @@ export async function library(): Promise<Collection[]> {
 
 export async function updateBook(id: string, changes: Partial<Book>) {
   const updated = await db.books.update(id, { ...changes, updated: Date.now() })
-  if (!updated) throw new Error('找不到这本摄影书')
+  if (!updated) throw new Error('找不到这个机位')
 }
 
 // Some WebKit sessions reject Blob/File values in IndexedDB. Store the exact
@@ -206,7 +208,7 @@ export async function saveFrame(book: Book, frame: Frame, asset: Asset, mode: 'c
   await db.transaction('rw', db.books, db.frames, db.originals, db.thumbs, async () => {
     const previous = await db.books.get(book.id)
     if ((editing && !(await db.frames.get(frame.id))) || (!previous && book.baseId))
-      throw new Error('摄影书已变更，请重新打开')
+      throw new Error('照片已变更，请重新打开')
     // Adding a photo must not revert newer edits from a concurrent tab.
     if (previous && mode === 'append' && (previous.archived || previous.ratio !== book.ratio))
       throw new Error('记录已变更，请重新选择照片')
@@ -225,29 +227,48 @@ export async function saveFrame(book: Book, frame: Frame, asset: Asset, mode: 'c
   })
 }
 
-export async function removeBook(id: string) {
-  await db.transaction('rw', db.books, db.frames, db.originals, db.thumbs, async () => {
-    const frames = db.frames.where('bookId').equals(id)
-    const ids = await frames.primaryKeys()
-    await db.originals.bulkDelete(ids)
-    await db.thumbs.bulkDelete(ids)
-    await frames.delete()
-    await db.books.delete(id)
+// Never rewrite an original when changing the presentation or notes.
+export async function editPhoto(
+  frame: Frame,
+  changes: Partial<Pick<Frame, 'at' | 'note' | 'adjust' | 'color'>>,
+  group: Partial<Pick<Book, 'title' | 'memo' | 'look'>> = {},
+  thumb?: Blob,
+) {
+  const data = thumb ? { id: frame.id, bytes: await thumb.arrayBuffer(), mime: thumb.type } : undefined
+  await db.transaction('rw', db.frames, db.books, db.thumbs, async () => {
+    const previous = await db.frames.get(frame.id)
+    if (!previous || previous.bookId !== frame.bookId) throw new Error('这张照片已被移除')
+    await db.frames.update(frame.id, changes)
+    if (data) await db.thumbs.put(data)
+    await updateBook(frame.bookId, {
+      ...group,
+      ...(data && (await db.books.get(frame.bookId))?.baseId === frame.id
+        ? { anchors: [], mode: 'full' as const, outline: false }
+        : {}),
+    })
   })
 }
 
 export async function removePhoto(bookId: string, id: string) {
-  await db.transaction('rw', db.books, db.frames, db.originals, db.thumbs, async () => {
+  return db.transaction('rw', db.books, db.frames, db.originals, db.thumbs, async () => {
     const book = await db.books.get(bookId)
-    const frames = sorted(await db.frames.where('bookId').equals(bookId).toArray()).filter((f) => f.id !== id)
-    if (!book || frames.length === 0) throw new Error('最后一张照片需随摄影书一起删除')
+    const all = await db.frames.where('bookId').equals(bookId).toArray()
+    if (!book || !all.some((f) => f.id === id)) throw new Error('这张照片已被移除')
+    const remaining = sorted(all.filter((f) => f.id !== id))
     await db.originals.delete(id)
     await db.thumbs.delete(id)
     await db.frames.delete(id)
+    if (!remaining.length) {
+      await db.books.delete(bookId)
+      return true
+    }
+    for (const f of remaining)
+      if (f.referenceId === id) await db.frames.update(f.id, { referenceId: undefined })
     await updateBook(
       bookId,
-      book.baseId === id ? { baseId: frames[0].id, anchors: [], mode: 'full', outline: false } : {},
+      book.baseId === id ? { baseId: remaining[0].id, anchors: [], mode: 'full', outline: false } : {},
     )
+    return false
   })
 }
 

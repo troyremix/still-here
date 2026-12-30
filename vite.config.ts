@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,webp,jpg,woff,woff2}'],
+          // The gallery uses only local photos. Keep archived demo assets out of the offline install.
+          globIgnores: ['images/*.webp', 'fonts/book.woff'],
           navigateFallback: base + 'index.html',
           cleanupOutdatedCaches: true,
           clientsClaim: true,

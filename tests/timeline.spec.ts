@@ -1,10 +1,9 @@
 import { zipSync, strToU8, ZipPassThrough } from 'fflate'
-import { button, expect, setFile, tap, test } from './support'
+import { button, expect, restore, first, tap, test } from './support'
 
-test('scrub a 100-day portrait book, hold, play, inspect a comparison, manage and archive', async ({
-  page: p,
-}) => {
-  await p.goto('./?classic=1')
+test('scrub a 100-day portrait sequence, play, compare, edit and archive', async ({ page: p }) => {
+  test.setTimeout(140000)
+  await p.goto('./#photos')
   const photos = await p.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 210
@@ -67,75 +66,79 @@ test('scrub a 100-day portrait book, hold, play, inspect a comparison, manage an
       },
     }),
   )
-  await tap(p, '我的摄影书')
-  await tap(p, '从备份恢复')
-  await setFile(p, '选择备份文件', {
+  await restore(p, {
     name: '100.zip',
     mimeType: 'application/zip',
     buffer: Buffer.from(zipSync(entries, { level: 0 })),
   })
-  await tap(p, '确认恢复')
-  const title = p.locator('.page-title h1')
-  await expect(title).toHaveText('一百天', { timeout: 20000 })
-  const note = p.locator('.image-note p')
+  const note = p.locator('.frame-note')
   await expect(note).toHaveText('第 100 张')
-  await expect(p.locator('.time-scroller .colors i')).toHaveCount(100)
-  const scrub = p.getByRole('slider', { name: '时间色带' })
-  const track = (await scrub.boundingBox())!
-  const y = track.y + 14
-  await p.mouse.move(track.x + track.width - 1, y)
-  await p.mouse.down()
-  await p.mouse.move(track.x + track.width * 0.204, y, { steps: 42 })
-  await p.mouse.up()
+  const strip = p.locator('.filmstrip button')
+  await expect(strip).toHaveCount(100)
+  await strip.nth(20).click()
   await expect(note).toHaveText('第 21 张')
-  await scrub.press('ArrowRight')
+  await p.keyboard.press('ArrowRight')
   await expect(note).toHaveText('第 22 张')
-  const picture = p.locator('.album-image')
-  await picture.hover()
-  await p.mouse.down()
-  await expect(note).toHaveText('第 1 张')
-  await p.mouse.up()
-  await expect(note).toHaveText('第 22 张')
-  await tap(p, '播放')
+  await tap(p, '播放变化')
   await expect(note).not.toHaveText('第 22 张')
   await tap(p, '暂停')
-  await tap(p, '滑动对比')
+  await tap(p, '对比')
   const wipe = p.getByRole('slider', { name: '滑动对比' })
   await wipe.press('End')
   await expect(wipe).toHaveValue('100')
-  const r = (await p.locator('.wipe-box').boundingBox())!
+  const r = (await p.locator('.reveal').boundingBox())!
   expect(r.width / r.height).toBeCloseTo(3 / 4, 2)
-  await tap(p, '关闭')
-  await p.locator('.frame-top .text-btn').click()
-  await expect(p.locator('dialog .pick')).toHaveCount(100)
-  await p.locator('dialog .pick').last().click()
+  await tap(p, '更换第二张')
+  await expect(p.locator('dialog .photo-tile')).toHaveCount(100)
+  await p.locator('dialog .photo-tile').first().click()
+  await expect(p.locator('.comparison h1')).toHaveText('相隔 99 天')
+  await tap(p, '返回照片')
+  await strip.last().click()
   await expect(note).toHaveText('第 100 张')
   await tap(p, '照片选项')
-  await tap(p, '设为复拍基准')
-  await tap(p, '确认更换')
-  await tap(p, '照片选项')
-  await tap(p, '删除这张照片')
-  await expect(p.locator('.description')).toContainText('最早')
-  await tap(p, '确认删除')
+  await tap(p, '删除照片')
+  await tap(p, '永久删除')
   await expect(note).toHaveText('第 99 张')
-  await tap(p, '管理摄影书')
-  await p.getByRole('button', { name: /书名与影调/ }).click()
-  await p.getByLabel('摄影书名称').fill('在窗边')
-  await tap(p, '保存更改')
-  await expect(title).toHaveText('在窗边')
-  await tap(p, '管理摄影书')
-  await tap(p, '置顶')
-  await tap(p, '管理摄影书')
+  await tap(p, '照片选项')
+  await tap(p, '照片信息')
+  await p.getByLabel('机位名称').fill('在窗边')
+  await tap(p, '完成')
+  await expect(p.locator('.sequence-time')).toContainText('在窗边')
+  await tap(p, '照片选项')
+  await tap(p, '置顶同机位')
+  await tap(p, '照片选项')
   await expect(button(p, '取消置顶')).toBeVisible()
-  await tap(p, '归档')
-  await tap(p, '已归档')
-  await tap(p, '移回书架')
+  await tap(p, '归档同机位照片')
+  await tap(p, '确认归档')
+  await expect(p.locator('.gallery-empty')).toBeVisible()
+  await tap(p, '相册选项')
+  await tap(p, '已归档 99')
+  await expect(p.locator('.photo-tile')).toHaveCount(99)
+  await p.locator('.photo-tile').first().click()
+  await expect(button(p, '复拍')).toHaveCount(0)
+  await tap(p, '照片选项')
+  await tap(p, '移出归档同机位照片')
+  await tap(p, '确认移出归档')
+  await expect(p.locator('.gallery-empty')).toBeVisible()
+  await tap(p, '返回相册')
   await p.reload()
-  await expect(p.locator('.book-count')).toContainText('99 张照片')
-  await tap(p, '管理在窗边')
-  await tap(p, '删除摄影书')
-  await tap(p, '确认删除')
-  await expect(p.locator('.empty')).toBeVisible()
+  await expect(p.locator('.photo-tile')).toHaveCount(99)
+  await tap(p, '同机位')
+  await expect(p.locator('.photo-tile')).toHaveAccessibleName('同机位 在窗边，共 99 张')
+})
+
+test('cancelling a deletion keeps the original, deleting a last photo leaves no empty records', async ({
+  page: p,
+}) => {
+  await first(p)
+  await tap(p, '照片选项')
+  await tap(p, '删除照片')
+  await tap(p, '取消')
+  await expect(p.locator('.in-view img')).toBeVisible()
+  await tap(p, '照片选项')
+  await tap(p, '删除照片')
+  await tap(p, '永久删除')
+  await expect(p.locator('.gallery-empty')).toBeVisible()
   const counts = await p.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open('still-here-local')

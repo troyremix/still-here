@@ -7,21 +7,21 @@ import {
   Eye,
   Grid3X3,
   Images,
-  ImagePlus,
   Copy,
   LoaderCircle,
   RefreshCw,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { type Collection, type Frame, clockText, dateText, failure } from './model'
+import { type Collection, type Frame, dateText, failure } from './model'
 import { canShoot, recallCamera, rememberCamera, useCamera } from './cameraStream'
 import { messages, sound } from './cameraFeedback'
 import { grab, readDraft } from './imaging'
 import { storeShot } from './studioSave'
+import { usePhotos } from './photos'
 import { useHoldShutter } from './useHoldShutter'
 import { ReferencePicker } from './ReferencePicker'
-import { IconButton, Picture, Sheet, useApp, useObjectURL } from './ui'
+import { IconButton, Picture, Sheet, useObjectURL } from './ui'
 
 interface StudioProps {
   items: Collection[]
@@ -29,6 +29,7 @@ interface StudioProps {
   initialFrameId?: string
   storageError?: string
   blocked: boolean
+  remember: (id?: string) => void
 }
 const opacityKey = 'still-here.ghost-opacity'
 function initialOpacity() {
@@ -52,16 +53,26 @@ function latestPhoto(items: Collection[]) {
 }
 
 const horizontal = '(orientation: landscape) and (max-height: 600px)'
-export function Studio({ items, initialBookId, initialFrameId, storageError, blocked }: StudioProps) {
-  const app = useApp()
+export function Studio({
+  items,
+  initialBookId,
+  initialFrameId,
+  storageError,
+  blocked,
+  remember,
+}: StudioProps) {
+  const app = usePhotos()
   const [selected, setSelected] = useState(
     () => initialFrameId ?? items.find((c) => c.book.id === initialBookId)?.frames.at(-1)?.id,
   )
+  useEffect(() => {
+    remember(selected)
+  }, [remember, selected])
   const [decoded, setDecoded] = useState<string>()
   const [grid, setGrid] = useState(false)
   const [landscape, setLandscape] = useState(() => matchMedia(horizontal).matches)
   const [opacity, setOpacity] = useState(initialOpacity)
-  const [panel, show] = useState<'picker' | 'settings' | 'recent'>()
+  const [panel, show] = useState<'picker' | 'settings'>()
   const [saving, setSaving] = useState<'shot' | 'import'>()
   const [error, setError] = useState('')
   const [unsaved, setUnsaved] = useState<Blob>()
@@ -133,7 +144,12 @@ export function Studio({ items, initialBookId, initialFrameId, storageError, blo
       sound()
       const draft = await capture
       original = draft.original
-      const frame = await storeShot({ ...draft, facing: camera.actual.facing }, ratio, collection?.book)
+      const frame = await storeShot(
+        { ...draft, facing: camera.actual.facing },
+        ratio,
+        collection?.book,
+        ref?.id,
+      )
       rememberCamera(frame.bookId, camera.actual)
       if (!items.length) void navigator.storage?.persist?.().catch(() => {})
     } catch (err) {
@@ -314,10 +330,23 @@ export function Studio({ items, initialBookId, initialFrameId, storageError, blo
             <button
               className="studio-last"
               disabled={disabled}
-              aria-label={recent ? '最近照片' : '从相册添加照片'}
-              onClick={() => (recent ? show('recent') : openFile())}
+              aria-label={recent ? '最近照片' : '打开相册'}
+              onClick={() => {
+                const photo = recent && app.byId.get(recent.frame.id)
+                if (photo) app.view(photo)
+                else app.grid()
+              }}
             >
-              {recent ? <Picture key={recent.frame.id} frame={recent.frame} small /> : <ImagePlus />}
+              {recent ? (
+                <Picture
+                  key={recent.frame.id}
+                  frame={recent.frame}
+                  look={recent.collection.book.look}
+                  small
+                />
+              ) : (
+                <Images />
+              )}
             </button>
             <button
               className="studio-shutter"
@@ -360,7 +389,7 @@ export function Studio({ items, initialBookId, initialFrameId, storageError, blo
         }}
       />
       {panel === 'settings' && (
-        <Sheet title="拍摄设置" className="studio-sheet" close={close}>
+        <Sheet title="拍摄设置" close={close}>
           <label className="studio-level">
             残影浓度 <output>{opacity}%</output>
             <input
@@ -401,48 +430,27 @@ export function Studio({ items, initialBookId, initialFrameId, storageError, blo
               </select>
             </label>
           )}
-          <button className="studio-row" onClick={() => app.shelf()}>
+          <button className="studio-row" onClick={() => app.grid()}>
             <Images />
-            照片管理
+            相册
             <ChevronRight />
           </button>
           <button
             className="studio-row"
             onClick={() => {
               close()
-              app.popup('settings')
+              app.storage()
             }}
           >
             存储与备份
             <ChevronRight />
           </button>
           <p>照片只保存在此浏览器中。清除网站数据前，请先导出备份。</p>
-          <a className="studio-classic" href="?classic=1">
-            使用旧版界面
-          </a>
-        </Sheet>
-      )}
-      {panel === 'recent' && recent && (
-        <Sheet title="最近照片" className="studio-sheet" close={close}>
-          <Picture
-            frame={recent.frame}
-            className="studio-review"
-            style={{ aspectRatio: recent.collection.book.ratio }}
-            alt="最近照片"
-          />
-          <p>
-            {dateText(recent.frame.at)}　{clockText(recent.frame.at)}
-          </p>
-          <div className="studio-actions">
-            <button onClick={() => app.album(recent.collection.book, recent.frame.id)}>查看记录</button>
-            <button onClick={() => pick(recent.collection, recent.frame)}>复拍</button>
-          </div>
         </Sheet>
       )}
       {unsaved && (
         <Sheet
           title="这张照片还未保存"
-          className="studio-sheet"
           close={() => {
             setUnsaved(undefined)
             setError('')

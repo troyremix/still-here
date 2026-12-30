@@ -1,30 +1,28 @@
 import { readFile } from 'node:fs/promises'
-import { button, expect, setFile, tap, test, getFile, first } from './support'
+import { button, expect, restore, tap, test, getFile, first } from './support'
 
 test('orientation, EXIF wall time, browser back, editing and byte-exact original', async ({ page: p }) => {
-  await p.goto('./?classic=1')
-  await setFile(p, '从相册导入', 'tests/fixtures/rotated.jpg')
+  await first(p, 'tests/fixtures/rotated.jpg')
+  await tap(p, '照片选项')
+  await tap(p, '照片信息')
   await expect(p.getByLabel('拍摄时间')).toHaveValue('2022-09-15T07:12')
-  await expect(p.locator('.edit-hint')).toContainText('180 × 240')
-  await expect(button(p, '3:4 竖')).toHaveAttribute('aria-pressed', 'true')
-  await p.getByLabel('摄影书名称').fill('那条巷子')
-  await p.evaluate(() => history.back())
-  await expect(p.getByRole('dialog', { name: '放弃这张照片？' })).toBeVisible()
-  await tap(p, '继续编辑')
-  await expect(p.getByLabel('摄影书名称')).toHaveValue('那条巷子')
-  await tap(p, '创建摄影书')
-  await tap(p, '编辑照片和笔记')
-  await p.getByLabel('这一刻').fill('那时候的街角')
-  await tap(p, '对齐微调')
-  const edit = p.locator('.edit-image')
-  await edit.focus()
-  await edit.press('ArrowLeft')
+  await expect(p.locator('.backup-summary')).toContainText('180 × 240')
+  await p.getByLabel('机位名称').fill('那条巷子')
+  await p.getByLabel('照片描述').fill('那时候的街角')
+  await tap(p, '完成')
+  await expect(p.locator('.frame-note')).toHaveText('那时候的街角')
+  await tap(p, '照片选项')
+  await tap(p, '调整构图')
+  const box = (await p.locator('.adjust-plane').boundingBox())!
+  expect(box.width / box.height).toBeCloseTo(0.75, 2)
+  const rotation = p.getByRole('slider', { name: /旋转/ })
+  await rotation.press('ArrowRight')
   await expect(button(p, '撤销')).toBeEnabled()
-  await tap(p, '恢复原始构图')
-  await tap(p, '保存更改')
-  await expect(p.locator('.image-note p')).toHaveText('那时候的街角')
+  await tap(p, '撤销')
+  await expect(rotation).toHaveValue('0')
+  await tap(p, '完成')
   await tap(p, '导出照片')
-  const img = p.getByAltText('导出照片预览')
+  const img = p.getByAltText('导出预览')
   await expect(img).toBeVisible()
   const colors = await img.evaluate(async (img: HTMLImageElement) => {
     await img.decode()
@@ -51,43 +49,16 @@ test('orientation, EXIF wall time, browser back, editing and byte-exact original
   await tap(p, '原片')
   const saved = await getFile(p, '下载图片')
   expect(saved.buffer.equals(await readFile('tests/fixtures/rotated.jpg'))).toBe(true)
-})
-
-test('add local marks while shooting, retain them and handle a background interruption', async ({
-  page: p,
-  browserName,
-}) => {
-  if (browserName === 'webkit') await p.context().grantPermissions(['camera'])
-  await first(p, { portrait: true })
-  await tap(p, '再拍一张')
-  await tap(p, '局部')
-  const mark = p.locator('.mark-points')
-  await mark.click({ position: { x: 56, y: 82 } })
-  await tap(p, '使用局部残影')
-  await expect(p.locator('.viewfinder .target')).toHaveCount(1)
-  await p.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await expect(p.locator('.camera-info h2')).toHaveText('相机已暂停')
-  expect(await p.locator('video').evaluate((el: HTMLVideoElement) => !el.srcObject)).toBe(true)
-  await p.evaluate(() => {
-    Reflect.deleteProperty(document, 'hidden')
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await expect(p.locator('.viewfinder .target')).toHaveCount(1)
-  await tap(p, '关闭相机')
-  await tap(p, '再拍一张')
-  await expect(button(p, '局部')).toHaveAttribute('aria-pressed', 'true')
-  await expect(p.locator('.viewfinder .target')).toHaveCount(1)
+  await tap(p, '关闭')
+  await p.goBack()
+  await expect(p.locator('.photo-tile')).toHaveCount(1)
 })
 
 test('phone and desktop layouts keep the main actions on screen without horizontal scrolling', async ({
   page: p,
 }) => {
-  await p.goto('./?classic=1')
-  // The app first opens IndexedDB to decide between the cover and the shelf.
-  const actions = p.locator('.welcome .start-actions')
+  await restore(p)
+  const actions = p.locator('.viewer-actions')
   await expect(actions).toBeVisible()
   await p.evaluate(() => document.fonts.ready)
   for (const [width, height] of [
@@ -114,4 +85,35 @@ test('phone and desktop layouts keep the main actions on screen without horizont
     expect(dims.horizontal, String(width)).toBeLessThanOrEqual(1)
     expect(dims.under, String(width)).toBeLessThanOrEqual(2)
   }
+})
+
+test('single tap hides tools, double tap zooms and up/down gestures show details or return', async ({
+  page: p,
+}) => {
+  await restore(p)
+  const surface = p.locator('.lightbox')
+  const immersive = p.locator('.viewer.immersive')
+  await surface.tap()
+  await expect(immersive).toBeVisible()
+  await surface.tap()
+  await expect(immersive).toHaveCount(0)
+  await surface.dblclick()
+  await expect(p.locator('.in-view .detail')).toBeVisible()
+  await expect(immersive).toBeVisible()
+  await surface.dblclick()
+  await expect(immersive).toHaveCount(0)
+  const drag = async (dy: number) => {
+    const r = (await surface.boundingBox())!
+    const x = r.x + r.width / 2,
+      y = r.y + r.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x, y + dy, { steps: 5 })
+    await p.mouse.up()
+  }
+  await drag(-100)
+  await expect(p.getByRole('dialog', { name: '照片信息' })).toBeVisible()
+  await tap(p, '关闭')
+  await drag(100)
+  await expect(p.locator('.photo-tile')).toHaveCount(4)
 })

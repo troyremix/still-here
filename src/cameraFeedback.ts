@@ -1,4 +1,10 @@
-import { getSound } from './Panels'
+export function getSound() {
+  try {
+    return localStorage.getItem('shutter-sound') === '1'
+  } catch {
+    return false
+  }
+}
 
 export const messages = {
   denied: [

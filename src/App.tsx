@@ -1,338 +1,235 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { X } from 'lucide-react'
-import {
-  type Collection,
-  type Draft,
-  type Book,
-  type Frame,
-  type Facing,
-  type OverlayPrefs,
-  failure,
-  library,
-  cleanInterruptedImports,
-} from './model'
-import { readDraft, asset } from './imaging'
-import { AppContext, type Actions, type Popup, Busy, ErrorLine, IconButton, useLatest } from './ui'
+import { cleanInterruptedImports, library, failure, type Collection } from './model'
+import { catalog, PhotosContext, type PhotosActions, type Tab } from './photos'
+import { readDraft } from './imaging'
+import { storeShot } from './studioSave'
+import { Busy, Sheet } from './ui'
 import { Studio } from './Studio'
-import { Welcome } from './Welcome'
-import { Library, Manage } from './Library'
-import { Editor } from './Editor'
-import { CameraView } from './Camera'
-import { Album } from './Album'
-import { Panel, BackupPanel } from './Panels'
+import { Gallery } from './Gallery'
+import { Viewer } from './Viewer'
+import { Comparison } from './Comparison'
+import { Storage } from './Storage'
 
-const classic = new URLSearchParams(location.search).get('classic') === '1'
-type Base =
-  | { page: 'home'; bookId?: string; selected?: string }
-  | { page: 'welcome' | 'books' | 'archive' }
-  | { page: 'album'; bookId: string; selected?: string; pair?: boolean; notice?: boolean }
-type Target = {
-  bookId?: string
-  topic?: string
-  initialRatio?: number
-  initialFacing?: Facing
-  initialDevice?: string
-  initialOverlay?: OverlayPrefs
-  referenceId?: string
-}
-type Flow = Target & ({ page: 'camera' } | { page: 'editor'; draft: Draft; editing?: Frame })
-type Dialog = Popup | { name: 'manage' | 'backup'; id: string }
-function route(): Base {
-  const hash = location.hash.slice(1)
-  if (hash === 'books' || hash === 'archive' || hash === 'welcome') return { page: hash }
-  if (hash.startsWith('book/')) return { page: 'album', bookId: hash.slice(5) }
-  return { page: 'home' }
-}
-function path(base: Base) {
-  return base.page === 'album'
-    ? '#book/' + base.bookId
-    : base.page === 'home'
-      ? location.pathname + location.search
-      : '#' + base.page
-}
-
-async function loadLibrary(): Promise<{ data: Collection[]; error?: string }> {
+async function loadLibrary(): Promise<{ items: Collection[]; error?: string }> {
   try {
-    return { data: await library() }
+    return { items: await library() }
   } catch (e) {
-    return { data: [], error: failure(e) }
+    return { items: [], error: failure(e) }
+  }
+}
+
+type Screen =
+  | { kind: 'camera' }
+  | { kind: 'grid'; tab: Tab; anchor?: string }
+  | { kind: 'photo'; id: string; place: boolean }
+  | { kind: 'book'; id: string }
+  | { kind: 'compare'; a: string; b: string }
+function read(): Screen {
+  const [key, id, other] = location.hash.slice(1).split('/')
+  if (key === 'book' && id) return { kind: 'book', id }
+  if ((key === 'photo' || key === 'place') && id) return { kind: 'photo', id, place: key === 'place' }
+  if (key === 'compare' && id && other) return { kind: 'compare', a: id, b: other }
+  if (key === 'archive' || key === 'places' || key === 'photos')
+    return { kind: 'grid', tab: key, anchor: history.state?.anchor }
+  if (key === 'books') return { kind: 'grid', tab: 'photos' }
+  return { kind: 'camera' }
+}
+function address(page: Screen) {
+  switch (page.kind) {
+    case 'camera':
+      return location.pathname + location.search
+    case 'grid':
+      return '#' + page.tab
+    case 'photo':
+      return (page.place ? '#place/' : '#photo/') + page.id
+    case 'book':
+      return '#book/' + page.id
+    case 'compare':
+      return '#compare/' + page.a + '/' + page.b
   }
 }
 
 export default function App() {
   const result = useLiveQuery(loadLibrary)
-  const list = result?.data || []
-  const [base, setBase] = useState<Base>(route)
-  const [flow, setFlow] = useState<Flow>()
-  const [dialog, setDialog] = useState<Dialog>()
+  const data = useMemo(() => catalog(result?.items ?? []), [result])
+  const [screen, setScreen] = useState<Screen>(read)
+  const returning = useRef<Screen | undefined>(undefined)
+  const selection = useRef<string | undefined>(undefined)
+  const [storage, setStorage] = useState<string>()
   const [message, setMessage] = useState('')
-  const [busy, wait] = useState(false)
-  const [err, setErr] = useState('')
-  const upload = useRef<HTMLInputElement>(null)
-  const intent = useRef<Target>({})
-  const toastTimer = useRef<number>(0)
-  const [pendingBook, markPending] = useState<string>()
-  const actionId = useRef(0)
-  const view = useLatest({ base, flow })
-  const returning = useRef(false)
-  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+  const target = useRef<Collection | undefined>(undefined)
+  const toastTimer = useRef(0)
+  const toast = (value: string) => {
+    setMessage(value)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setMessage(''), 2100)
+  }
 
   useEffect(() => {
     void cleanInterruptedImports().catch(() => {})
-    const back = () => {
-      if (returning.current) {
-        returning.current = false
-        return
-      }
-      if (view.current.flow?.page === 'editor') {
-        // Restore the transient history entry before asking about a draft.
-        history.pushState({ capture: true }, '', path(view.current.base))
-        setConfirm(true)
-        return
-      }
-      if (history.state?.capture) history.replaceState(null, '')
-      actionId.current++
-      setDialog(undefined)
-      setFlow(undefined)
-      setBase(route())
-      setErr('')
-      wait(false)
+    const url = new URL(location.href)
+    if (url.searchParams.has('classic') || url.hash === '#welcome') {
+      url.searchParams.delete('classic')
+      if (url.hash === '#welcome') url.hash = ''
+      history.replaceState(history.state, '', url)
     }
-    window.addEventListener('popstate', back)
+    const pop = () => {
+      setStorage(undefined)
+      // Deep links can start on any photo or grid, with no camera beneath.
+      const next = returning.current
+      returning.current = undefined
+      if (next) {
+        history.replaceState(
+          { depth: history.state?.depth ?? 0, anchor: next.kind === 'grid' ? next.anchor : undefined },
+          '',
+          address(next),
+        )
+      }
+      setScreen(next ?? read())
+      setMessage('')
+    }
+    window.addEventListener('popstate', pop)
     return () => {
-      window.removeEventListener('popstate', back)
       clearTimeout(toastTimer.current)
+      window.removeEventListener('popstate', pop)
     }
-  }, [view])
-  useEffect(() => {
-    const color = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
-    const studio = !classic && !flow && base.page === 'home'
-    if (color) color.content = studio ? '#24040b' : flow?.page === 'camera' ? '#101310' : '#f7f5ef'
-    document.documentElement.classList.toggle('is-camera', studio || flow?.page === 'camera')
-    window.scrollTo(0, 0)
-  }, [base, flow?.page])
-  useEffect(() => {
-    if (flow?.page !== 'editor') return
-    const prevent = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', prevent)
-    return () => window.removeEventListener('beforeunload', prevent)
-  }, [flow?.page])
+  }, [])
 
-  const find = (id?: string) => list.find((c) => c.book.id === id)
-  function navigate(next: Base) {
-    const hash = path(next)
-    if (history.state?.capture && hash === location.hash) {
-      // Saving an edit replaces the temporary editor instead of stacking
-      // several copies of the same book in the browser's navigation.
-      returning.current = true
-      history.back()
-    } else if (history.state?.capture || hash === location.hash) history.replaceState(null, '', hash)
-    else history.pushState(null, '', hash)
-    setConfirm(false)
-    setDialog(undefined)
-    setFlow(undefined)
-    setBase(next)
-    setErr('')
-  }
-  function capture(next: Flow) {
-    clearTimeout(toastTimer.current)
+  // Gallery history contains only IDs. Swiping and switching filters never
+  // add hundreds of entries to the browser's back stack.
+  function go(next: Screen, replace = false) {
+    const depth = history.state?.depth ?? 0
+    const state = {
+      fromGrid: replace ? history.state?.fromGrid : screen.kind === 'grid',
+      depth: depth + Number(!replace),
+      anchor: next.kind === 'grid' ? next.anchor : undefined,
+    }
+    if (replace) history.replaceState(state, '', address(next))
+    else history.pushState(state, '', address(next))
+    setStorage(undefined)
     setMessage('')
-    if (!history.state?.capture) history.pushState({ capture: true }, '')
-    setBase((previous) =>
-      previous.page === 'album' ? { ...previous, pair: false, notice: false } : previous,
-    )
-    setConfirm(false)
-    setDialog(undefined)
-    setFlow(next)
-    setErr('')
+    setScreen(next)
   }
-  function exit() {
-    actionId.current++
-    setConfirm(false)
-    setFlow(undefined)
-    setErr('')
-    if (history.state?.capture) {
-      returning.current = true
-      history.back()
-    }
-  }
-  const close = () => setDialog(undefined)
-  const toast = (text: string) => {
-    setMessage(text)
-    clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setMessage(''), 2400)
-  }
-  const openFile = async (file?: File, edit?: { book: Book; frame: Frame }) => {
-    const action = ++actionId.current
-    setErr('')
-    wait(true)
-    try {
-      if (edit) {
-        const original = (await asset(edit.frame.id)).original
-        if (action === actionId.current)
-          capture({
-            page: 'editor',
-            bookId: edit.book.id,
-            editing: edit.frame,
-            draft: {
-              original,
-              width: edit.frame.width,
-              height: edit.frame.height,
-              at: edit.frame.at,
-            },
-          })
-      } else if (file) {
-        const draft = await readDraft(file)
-        if (action === actionId.current) capture({ page: 'editor', ...intent.current, draft })
-      }
-    } catch (e) {
-      if (action === actionId.current) setErr(failure(e))
-    } finally {
-      if (action === actionId.current) wait(false)
-    }
-  }
-  const app: Actions = {
-    home: () => navigate({ page: classic ? 'welcome' : 'home' }),
-    shelf: (archived = false) => navigate({ page: archived ? 'archive' : 'books' }),
-    album: (book, selected, pair) => {
-      const notice = !!selected && !book.baseId
-      if (!find(book.id)) markPending(book.id)
-      navigate({ page: 'album', bookId: book.id, selected, pair, notice })
+  const app: PhotosActions = {
+    ...data,
+    camera: (photo) => {
+      if (photo) selection.current = photo.frame.id
+      if (history.state?.depth) {
+        returning.current = { kind: 'camera' }
+        history.go(-history.state.depth)
+      } else go({ kind: 'camera' }, true)
     },
-    popup: (name) => setDialog(name),
-    shoot: (book, topic, selected) =>
-      classic || topic
-        ? capture({ page: 'camera', bookId: book?.id, topic })
-        : navigate({ page: 'home', bookId: book?.id, selected }),
-    importPhoto: (book, topic, referenceId) => {
-      intent.current = { bookId: book?.id, topic, referenceId }
-      close()
-      upload.current?.click()
+    grid: (tab = 'photos', anchor) => {
+      const next: Screen = { kind: 'grid', tab, anchor }
+      if (history.state?.fromGrid && screen.kind === 'photo') {
+        returning.current = next
+        history.back()
+      } else go(next, screen.kind !== 'camera')
     },
-    edit: (book, frame) => void openFile(undefined, { book, frame }),
-    manage: (book) => setDialog({ name: 'manage', id: book.id }),
-    backup: (book) => setDialog({ name: 'backup', id: book.id }),
+    view: (photo, place = false, replace = false) => {
+      if (screen.kind === 'grid' && !replace)
+        history.replaceState({ ...history.state, anchor: photo.frame.id }, '')
+      go({ kind: 'photo', id: photo.frame.id, place }, replace)
+    },
+    compare: (a, b) => go({ kind: 'compare', a: a.frame.id, b: b.frame.id }),
+    back: () => {
+      if (history.state?.depth) history.back()
+      else if (screen.kind === 'compare') go({ kind: 'photo', id: screen.b, place: false }, true)
+      else go({ kind: 'camera' }, true)
+    },
+    storage: (group) => setStorage(group?.book.id ?? 'settings'),
+    add: (group) => {
+      target.current = group
+      file.current?.click()
+    },
     toast,
   }
-  useEffect(() => {
-    if (pendingBook && list.some((c) => c.book.id === pendingBook)) markPending(undefined)
-  }, [list, pendingBook])
-  function render() {
-    if (flow) {
-      const collection = find(flow.bookId)
-      if (flow.page === 'camera')
-        return (
-          <CameraView
-            collection={collection}
-            topic={flow.topic}
-            initialRatio={flow.initialRatio}
-            initialFacing={flow.initialFacing}
-            initialDevice={flow.initialDevice}
-            initialOverlay={flow.initialOverlay}
-            referenceId={flow.referenceId}
-            close={exit}
-            onCapture={(draft, initialRatio, referenceId) =>
-              capture({ ...flow, page: 'editor', draft, initialRatio, referenceId })
-            }
-          />
-        )
-      return (
-        <Editor
-          {...flow}
-          confirm={confirm}
-          setConfirm={setConfirm}
-          collection={collection}
-          back={exit}
-          retake={() =>
-            capture({
-              page: 'camera',
-              bookId: flow.bookId,
-              topic: flow.topic,
-              initialRatio: flow.initialRatio,
-              initialFacing: flow.draft.facing,
-              initialDevice: flow.draft.deviceId,
-              initialOverlay: flow.draft.overlay,
-              referenceId: flow.referenceId,
-            })
-          }
-        />
-      )
+  async function addPhoto(input: File) {
+    if (busy) return
+    setBusy(true)
+    const group = target.current
+    try {
+      const draft = await readDraft(input)
+      const frame = await storeShot(draft, draft.width > draft.height ? 4 / 3 : 3 / 4, group?.book)
+      go({ kind: 'photo', id: frame.id, place: !!group }, screen.kind === 'photo')
+      if (!data.items.length) void navigator.storage?.persist?.().catch(() => {})
+    } catch (e) {
+      setError(failure(e))
+    } finally {
+      setBusy(false)
     }
+  }
+  function render() {
     if (!result) return <Busy label="正在打开…" />
-    if (!classic && base.page === 'home')
+    if (screen.kind === 'camera') {
+      const previous = selection.current ? data.byId.get(selection.current) : undefined
+      const ref = previous && !previous.group.book.archived ? previous.frame : undefined
       return (
         <Studio
-          items={list}
-          initialBookId={base.bookId}
-          initialFrameId={base.selected}
+          items={data.items}
+          initialBookId={ref?.bookId}
+          initialFrameId={ref?.id}
           storageError={result.error}
-          blocked={!!dialog || busy}
+          blocked={!!storage || busy}
+          remember={(id) => {
+            selection.current = id
+          }}
         />
       )
-    if (base.page === 'album') {
-      const collection = find(base.bookId)
-      if (collection)
-        return (
-          <Album
-            key={base.bookId + ':' + base.selected}
-            collection={collection}
-            selected={base.selected}
-            makePair={base.pair}
-            notice={base.notice}
-          />
-        )
-      if (pendingBook === base.bookId && !result.error) return <Busy label="正在打开…" />
     }
-    if (base.page === 'welcome' || (base.page === 'home' && !list.some((c) => !c.book.archived)))
-      return <Welcome />
-    return <Library items={list} archived={base.page === 'archive'} />
+    if (screen.kind === 'grid') return <Gallery key={screen.tab} tab={screen.tab} anchor={screen.anchor} />
+    if (screen.kind === 'compare') {
+      const a = data.byId.get(screen.a),
+        b = data.byId.get(screen.b)
+      if (a && b && a !== b) return <Comparison first={a} second={b} />
+    }
+    if (screen.kind === 'book' || screen.kind === 'photo') {
+      const photo = screen.kind === 'book' ? data.sequences.get(screen.id)?.at(-1) : data.byId.get(screen.id)
+      if (photo) return <Viewer photo={photo} place={screen.kind === 'book' || screen.place} />
+    }
+    return <Gallery tab="photos" />
   }
-  const collection = typeof dialog === 'object' ? find(dialog.id) : undefined
+
   return (
-    <AppContext.Provider value={app}>
-      <div>
-        {result?.error && <ErrorLine error={result.error} />}
-        {render()}
-      </div>
-      {dialog &&
-        (typeof dialog === 'string' ? (
-          <Panel key={dialog} name={dialog} close={close} />
-        ) : (
-          collection &&
-          (dialog.name === 'manage' ? (
-            <Manage collection={collection} close={close} />
-          ) : (
-            <BackupPanel collection={collection} close={close} />
-          ))
-        ))}
+    <PhotosContext.Provider value={app}>
+      {render()}
       <input
-        ref={upload}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,image/gif"
-        aria-label="选择照片"
+        ref={file}
         hidden
+        aria-label="选择导入照片"
         onChange={(e) => {
-          const file = e.target.files?.[0]
+          const chosen = e.target.files?.[0]
           e.target.value = ''
-          if (file) void openFile(file)
+          if (chosen) void addPhoto(chosen)
         }}
       />
+      {storage && (
+        <Storage
+          initial={data.items.find((c) => c.book.id === storage)}
+          close={() => setStorage(undefined)}
+        />
+      )}
       {busy && (
-        <div className="loading-cover">
+        <Sheet title="正在导入" locked close={() => {}}>
           <Busy label="读取照片…" />
+        </Sheet>
+      )}
+      {error && (
+        <Sheet title="导入失败" close={() => setError('')}>
+          <p role="alert">{error}</p>
+        </Sheet>
+      )}
+      {message && (
+        <div className="toast" role="status">
+          {message}
         </div>
       )}
-      {(message || err) && (
-        <div className={'toast ' + (err ? 'toast-error' : '')} role={err ? 'alert' : 'status'}>
-          {err || message}
-          {err && (
-            <IconButton label="关闭提示" onClick={() => setErr('')}>
-              <X />
-            </IconButton>
-          )}
-        </div>
-      )}
-    </AppContext.Provider>
+    </PhotosContext.Provider>
   )
 }

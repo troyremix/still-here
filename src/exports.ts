@@ -1,3 +1,4 @@
+import type { Photo } from './photos'
 import { type Book, type Frame, dateText, clockText, interval, safeTitle, fileExt } from './model'
 import { release, surface, asset, jpeg, render } from './imaging'
 
@@ -13,54 +14,65 @@ export async function single(book: Book, f: Frame, original: boolean) {
   }
 }
 
-export async function diptych(book: Book, frames: [Frame, Frame], caption: string, dates: boolean) {
-  const portrait = book.ratio < 1
-  const pad = 96,
-    gap = 48
-  const width = portrait ? 2160 : 1728
-  const w = portrait ? (width - pad * 2 - gap) / 2 : width - pad * 2
-  const h = Math.round(w / book.ratio)
-  const step = h + (dates ? 126 : gap)
-  const bottom = 208 + (portrait ? h : step + h)
-  const height = bottom + (dates ? 100 : 40) + (caption ? 104 : 0) + 96
+// Fit each picture in full, even when comparing a landscape import with a portrait.
+export async function diptych(pair: [Photo, Photo], caption: string, dates: boolean) {
+  const [a, b] = pair
+  const side = pair.every((p) => p.group.book.ratio < 1)
+  const pad = 54,
+    gap = 12
+  const w = side ? 1080 : 1620
+  const h = side ? 1440 : 1215
+  const taller = dates ? 84 : 0
+  const width = 2 * pad + (side ? 2 * w + gap : w)
+  const height = 2 * pad + (side ? h + taller : 2 * (h + taller) + gap) + (caption ? 110 : 0)
   const ctx = surface(width, height)
   try {
-    ctx.fillStyle = '#f8f6f0'
+    ctx.fillStyle = '#100b0d'
     ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = '#283d32'
     ctx.textBaseline = 'middle'
-    ctx.font = '60px "Songti SC", "Noto Serif CJK SC", serif'
-    ctx.fillText(book.title, pad, 112, width - pad * 2 - (dates ? 540 : 0))
-    ctx.font = '34px "PingFang SC",sans-serif'
-    if (dates) {
-      ctx.textAlign = 'right'
-      ctx.fillText(interval(frames[0].at, frames[1].at), width - pad, 119, 510)
-    }
-    ctx.textAlign = 'left'
-    for (const [i, f] of frames.entries()) {
-      const pic = await render((await asset(f.id)).original, book.ratio, f.adjust, 2048, book.look)
-      const x = pad + (portrait ? i * (w + gap) : 0),
-        y = 208 + (!portrait ? i * step : 0)
-      ctx.drawImage(pic, x, y, w, h)
+    ctx.fillStyle = '#fff5ed'
+    for (const [i, { frame, group }] of pair.entries()) {
+      const pic = await render(
+        (await asset(frame.id)).original,
+        group.book.ratio,
+        frame.adjust,
+        2048,
+        group.book.look,
+      )
+      const x = pad + (side ? i * (w + gap) : 0),
+        y = pad + (side ? 0 : i * (h + taller + gap))
+      const scale = Math.min(w / pic.width, h / pic.height)
+      const iw = pic.width * scale,
+        ih = pic.height * scale
+      ctx.drawImage(pic, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih)
       release(pic)
       if (dates) {
-        ctx.fillStyle = '#706d60'
-        ctx.font = '32px monospace'
-        ctx.fillText(dateText(f.at) + '  ' + clockText(f.at), x, y + h + 46)
+        ctx.font = '36px -apple-system, sans-serif'
+        ctx.fillText(dateText(frame.at) + '   ' + clockText(frame.at), x, y + h + 50, w)
       }
     }
-    if (caption) {
-      ctx.fillStyle = '#353932'
-      ctx.font = '44px "Songti SC", "Noto Serif CJK SC", serif'
-      ctx.fillText(caption, pad, height - 139, width - pad * 2)
+    if (dates) {
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#dbb5ac'
+      ctx.font = '32px sans-serif'
+      ctx.fillText(
+        interval(a.frame.at, b.frame.at),
+        width - pad,
+        height - pad - (caption ? 110 : 0) - 34,
+        450,
+      )
     }
-    frames.forEach((f, i) => {
-      ctx.fillStyle = f.color
-      ctx.fillRect(pad + i * 98, height - 78, 90, 16)
-    })
-    return new File([await jpeg(ctx.canvas, 0.95)], safeTitle(book.title) + '-两个时刻.jpg', {
-      type: 'image/jpeg',
-    })
+    if (caption) {
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#fff5ed'
+      ctx.font = '48px "PingFang SC", sans-serif'
+      ctx.fillText(caption, width / 2, height - pad - 36, width - 2 * pad)
+    }
+    return new File(
+      [await jpeg(ctx.canvas, 0.95)],
+      '照旧-' + dateText(a.frame.at) + '-' + dateText(b.frame.at) + '.jpg',
+      { type: 'image/jpeg' },
+    )
   } finally {
     release(ctx.canvas)
   }

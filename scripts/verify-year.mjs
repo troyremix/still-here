@@ -80,9 +80,9 @@ async function verify(engine, base, zip) {
     const showDay = (day) =>
       page.waitForFunction(
         ({ note, at }) => {
-          const image = document.querySelector('.album-image img')
+          const image = document.querySelector('.in-view img')
           return (
-            document.querySelector('.image-note p')?.textContent === note &&
+            document.querySelector('.frame-note')?.textContent === note &&
             image?.alt.includes(at.slice(0, 10).replaceAll('-', '.')) &&
             image.naturalWidth > 0
           )
@@ -110,53 +110,39 @@ async function verify(engine, base, zip) {
     console.log(engine.name(), '开始离线恢复 365 张样片…')
     const start = Date.now()
     await tap('确认恢复')
-    const result = page.locator('.album-image img, .error-line').first()
+    const result = page.locator('.in-view img, dialog [role=alert]').first()
     await result.waitFor({ timeout: 480000 })
     assert.equal(await result.evaluate((el) => el.tagName), 'IMG', await result.textContent())
     await showDay(365)
     const restore = Date.now() - start
-    assert.equal(await page.locator('.time-scroller .colors i').count(), 365)
-    const slider = page.getByRole('slider', { name: '时间色带' })
-    const rect = await slider.boundingBox()
-    const x = (day) => rect.x + (rect.width * (day - 0.5)) / photos.length
-    const y = rect.y + rect.height / 2
-    for (const [from, to] of [
-      [365, 1],
-      [1, 183],
-      [183, 365],
-    ]) {
-      // Reproduce the WebKit regression without dragging beyond the element.
-      await page.mouse.move(Math.max(rect.x + 5, Math.min(rect.x + rect.width - 5, x(from))), y)
-      await page.mouse.down()
-      const target =
-        to === 1 ? rect.x + rect.width * 0.001 : to === photos.length ? rect.x + rect.width * 0.999 : x(to)
-      await page.mouse.move(target, y, { steps: 40 })
-      await page.mouse.up()
-      assert.equal(await slider.inputValue(), String(to - 1))
-      await showDay(to)
+    const strip = page.locator('.filmstrip button')
+    assert.equal(await strip.count(), 365)
+    assert((await strip.locator('img').count()) < 80, '缩略图应按需载入')
+    for (const day of [1, 183, 365]) {
+      await strip.nth(day - 1).click()
+      await showDay(day)
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    // Accurate single-frame steps must still work even if there are more
-    // dates than screen pixels.
-    await tap('前一张')
+    await page.keyboard.press('ArrowLeft')
     await showDay(364)
-    await tap('后一张')
+    await page.keyboard.press('ArrowRight')
     await showDay(365)
-    await tap('365 / 365')
-    const grid = page.locator('dialog .pick')
+    await tap('全部')
+    await tap('相册')
+    const grid = page.locator('.photo-tile')
     await grid.first().locator('img').waitFor()
     assert.equal(await grid.count(), 365)
-    assert((await grid.locator('img').count()) < 80, '缩略图应按需载入')
+    assert((await grid.locator('img').count()) < 80, '相册应按需载入')
     await grid.last().scrollIntoViewIfNeeded()
     await grid.last().locator('img').waitFor()
-    await grid.last().click()
+    await grid.first().click()
     const reopened = Date.now()
     await page.reload()
     await showDay(365)
     const reopen = Date.now() - reopened
     const backupStart = Date.now()
-    await tap('管理摄影书')
-    await page.getByRole('button', { name: /备份这本摄影书/ }).click()
+    await tap('照片选项')
+    await page.getByRole('button', { name: /备份同机位照片/ }).click()
     const button = page.getByRole('button', { name: '下载备份', exact: true })
     await button.waitFor({ timeout: 180000 })
     const download = page.waitForEvent('download', { timeout: 180000 })
@@ -167,6 +153,7 @@ async function verify(engine, base, zip) {
 
     // One recent reference per record, all 365 dates available on demand.
     await page.goto(base)
+    await page.reload()
     await page.locator('.studio').waitFor()
     await tap('复拍')
     const recent = page.getByRole('region', { name: '最近' }).getByRole('button', { name: /^复拍 / })
