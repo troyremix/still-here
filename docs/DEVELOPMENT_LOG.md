@@ -275,6 +275,14 @@ GitHub Pages 构建成功。正式网址返回 HTTP 200，`npm run verify:pages`
 - 没有更改 IndexedDB 或 ZIP 格式。首次从没有刷新按钮的版本升级时仍需联网打开原入口，等资源下载好，关闭全部旧窗口再打开。保留网站数据。
 - 通过 TypeScript、Prettier 及 Pages 构建。使用两种手机尺寸复核版本号、按钮、最新及离线状态。在 Chromium 和 WebKit 独立浏览器中，从 1.3.0 恢复四张合成照片后升级。仅在本地测试服务器切换发布文件，点击「刷新」在原窗口接管并离线重开。比对入口脚本、照片信息、原片和预览摘要，结果一致。尚未使用真实 iPhone，重点见[真机验收](DEVICE_QA.md)。
 
+### 1.3.1 正式发布
+
+[源码 b9da37e](https://github.com/troyremix/still-here/commit/b9da37e) · [发布 b4a96c1](https://github.com/troyremix/still-here/commit/b4a96c1) · [Pages 构建](https://github.com/troyremix/still-here/actions/runs/52708181036) · [正式入口](https://troyremix.github.io/still-here/)
+
+针对离线使用、更新、取消、重试和按住复拍的 Playwright 测试共 17 项通过。仅限 Chromium 的连续触摸注入在 WebKit 中跳过。两次运行 `npm run verify:upgrade -- 1f7fb05`，交换两种引擎的测试条件，分别验证点击后发现版本变更和已有更新等待安装。
+
+GitHub Pages 部署成功。`npm run verify:pages` 核对全部 26 个线上文件一致。Chromium 和 WebKit 均在正式网址检查了相机设置与存储页的版本、在线刷新、断网反馈、离线重开 v1.3.1、备份恢复、虚拟相机复拍、回看、对比和旧链接。
+
 ## 后续记录模板
 
 每次涉及用户数据、构图、浏览器兼容或发布行为的修改，新增一个有日期的记录，并标注是否完成真机测试。
