@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, tap, setFile, test, backup, first } from './support'
 import { sitePath } from '../site-path'
 
@@ -95,4 +96,84 @@ test('install metadata, images, service worker and cached documents stay inside 
   })
   expect(result.decoded).toEqual(expect.arrayContaining([180, 192, 512]))
   expect([...unscoped]).toEqual([])
+})
+
+test('both settings sheets show the running release and refresh without interrupting camera or library', async ({
+  page: p,
+  context,
+}) => {
+  const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+  await p.goto('./')
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await tap(p, '设置')
+  const label = p.locator('.app-update b')
+  const status = p.locator('.update-status')
+  await expect(label).toHaveText('v' + version)
+  await tap(p, '刷新')
+  await expect(status).toHaveText('已是最新版')
+  await tap(p, '存储与备份')
+  await expect(label).toHaveText('v' + version)
+  await context.setOffline(true)
+  await tap(p, '刷新')
+  await expect(status).toContainText('当前离线')
+  await context.setOffline(false)
+  await tap(p, '刷新')
+  await expect(status).toHaveText('已是最新版')
+  await tap(p, '关闭')
+  await tap(p, '打开相册')
+  await tap(p, '相册选项')
+  await tap(p, '存储与备份')
+  await expect(label).toHaveText('v' + version)
+})
+
+test('a failed update can be retried, and dismissing settings cancels a pending refresh', async ({
+  page: p,
+}) => {
+  await p.goto('./#photos')
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await tap(p, '相册选项')
+  await tap(p, '存储与备份')
+  const state = await p.evaluateHandle(async () => {
+    const reg = await navigator.serviceWorker.ready
+    let release = () => {}
+    const task = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const waiting = Object.assign(new EventTarget(), {
+      state: 'installed',
+      postMessage: () => {
+        state.activated = true
+      },
+    })
+    const state = {
+      attempt: 0,
+      activated: false,
+      finish: async () => {
+        release()
+        await task
+      },
+    }
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+      value: async () => ({
+        scope: reg.scope,
+        get waiting() {
+          return state.attempt === 2 ? waiting : null
+        },
+        update: async () => {
+          if (++state.attempt === 1) throw new TypeError('connection interrupted')
+          await task
+        },
+      }),
+    })
+    return state
+  })
+  await tap(p, '刷新')
+  await expect(p.locator('.update-status')).toContainText('更新失败')
+  await tap(p, '刷新')
+  await expect(p.getByRole('button', { name: '刷新' })).toBeDisabled()
+  await expect.poll(() => state.evaluate((s) => s.attempt)).toBe(2)
+  await tap(p, '关闭')
+  await state.evaluate((s) => s.finish())
+  await expect(p.locator('.gallery')).toBeVisible()
+  expect(await state.evaluate((s) => s.activated)).toBe(false)
 })

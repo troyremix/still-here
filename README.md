@@ -4,7 +4,7 @@
 
 **[在手机上打开照旧](https://troyremix.github.io/still-here/)**　·　[开发计划](docs/DEVELOPMENT_PLAN.md)　·　[产品研究](docs/PRODUCT_RESEARCH.md)　·　[开发日志](docs/DEVELOPMENT_LOG.md)　·　[部署与回滚](docs/DEPLOYMENT.md)　·　[真机验收](docs/DEVICE_QA.md)
 
-**v1.3.0**　[打开相册](https://troyremix.github.io/still-here/#photos) · [查看版本记录](docs/DEVELOPMENT_LOG.md)
+**v1.3.1**　[打开相册](https://troyremix.github.io/still-here/#photos) · [查看版本记录](docs/DEVELOPMENT_LOG.md)
 
 打开就是取景器。沿着旧照片找到上一次拍摄的位置，按下快门。回看时，可以只看同一机位的变化。
 
@@ -33,7 +33,8 @@
 - 原来保存在相同入口的照片可直接浏览，无需导入。旧 ZIP 仍可在「从备份恢复」中打开。每次恢复会生成独立副本。已有原片、笔记、构图和机位关系不会被覆盖。已归档照片在「相册 → … → 已归档」中。
 - 在照片的更多菜单中可修改时间、描述、机位名称和笔记，或调整构图。导出原片不套用调整。成片按构图生成 JPEG，长边最多 3840 像素。单张导入上限 100 MiB，备份使用小于 4 GiB 的无压缩 ZIP32，手机实际限制还与内存和余量有关。
 - iPhone 建议使用 iOS 17 及以上。Safari 和添加到主屏幕的独立应用可能各有自己的存储。换设备、换入口或清理浏览器前，先在原入口备份。照片可能因系统空间不足或使用隐私模式而丢失。
-- 联网打开，等「存储与备份」显示「离线资源已就绪」。升级时彻底关闭所有照旧标签页和主屏幕应用，再从原入口打开，确认底部为 v1.3.0。**请保留网站数据，清除会删除本机照片。**
+- **更新应用**　点相机右上角的「设置」，底部显示当前版本。点旁边的「刷新」，有新版时下载完成后自动重开，已是最新版会原地提示。也可以从「相册 → … → 存储与备份」刷新。
+- 从 v1.3.0 及更早版本首次升级时，联网打开一次，等离线资源准备好，再关闭所有照旧标签页和主屏幕应用，稍后从原入口重开。**请保留网站数据，清除会删除本机照片。**
 
 ## 本地开发与构建
 
@@ -52,7 +53,7 @@ npm run build
 npm run preview
 ```
 
-`npm run check` 检查 TypeScript 和格式。`npm run build` 输出 `dist/`，其中包括所有字体、样片、应用图标、清单和 Service Worker。可把 `dist/` 的内容原样部署到 HTTPS 站点根目录，不依赖业务后端或 API 密钥。建议让 `index.html`、`sw.js` 和 `registerSW.js` 每次重新验证缓存，带内容指纹的资源使用长期缓存。如站点有权限策略，请为同源顶层页面允许相机。更新后关闭所有旧标签再打开。
+`npm run check` 检查 TypeScript 和格式。`npm run build` 输出 `dist/`，其中包括所有字体、样片、应用图标、清单和 Service Worker。可把 `dist/` 的内容原样部署到 HTTPS 站点根目录，不依赖业务后端或 API 密钥。建议让 `index.html`、`sw.js` 和 `registerSW.js` 每次重新验证缓存，带内容指纹的资源使用长期缓存。如站点有权限策略，请为同源顶层页面允许相机。安装新版本的操作见上方「更新应用」。
 
 ### 发布到 GitHub Pages
 

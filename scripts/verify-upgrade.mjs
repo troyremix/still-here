@@ -207,6 +207,30 @@ async function verify(engine) {
     await recent.click()
     await app.locator('.studio-ghost img').waitFor({ state: 'attached' })
     assert.deepEqual(await app.evaluate(snapshot), before)
+    // Replay the earlier release on this loopback server only. This gives
+    // the new refresh button a real second Workbox build to install even
+    // when the prior release predates the button. No tabs are closed.
+    await context.setOffline(false)
+    await app.getByRole('button', { name: '设置', exact: true }).click()
+    const refresh = app.getByRole('button', { name: '刷新', exact: true })
+    await refresh.click()
+    await app.getByText('已是最新版', { exact: true }).waitFor()
+    current = false
+    if (engine === chromium) {
+      // Cover a ready worker here. On WebKit the tap itself must discover it.
+      await app.evaluate(async () => (await navigator.serviceWorker.ready).update().then(() => {}))
+      await untilReady(() =>
+        app.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state === 'installed'),
+      )
+    }
+    await Promise.all([app.waitForEvent('load'), refresh.click()])
+    await checkEntry(app, false)
+    assert.deepEqual(await app.evaluate(snapshot), before)
+    await context.setOffline(true)
+    await app.reload()
+    await checkEntry(app, false)
+    assert.deepEqual(await app.evaluate(snapshot), before)
+    console.log(engine.name() + ' 点击刷新后已在原窗口切换构建，离线重开和照片校验通过。')
     assert.deepEqual(errors, [])
     console.log(
       engine.name() +

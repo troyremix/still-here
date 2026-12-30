@@ -20,6 +20,7 @@ import { grab, readDraft } from './imaging'
 import { storeShot } from './studioSave'
 import { usePhotos } from './photos'
 import { useHoldShutter } from './useHoldShutter'
+import { AppUpdate } from './AppUpdate'
 import { ReferencePicker } from './ReferencePicker'
 import { IconButton, Picture, Sheet, useObjectURL } from './ui'
 
@@ -446,6 +447,7 @@ export function Studio({
             <ChevronRight />
           </button>
           <p>照片只保存在此浏览器中。清除网站数据前，请先导出备份。</p>
+          <AppUpdate />
         </Sheet>
       )}
       {unsaved && (

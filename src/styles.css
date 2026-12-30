@@ -302,12 +302,44 @@ dialog.sheet {
 .storage-stats small {
   font-size: 12px;
 }
-.storage-sheet .attribution {
-  color: var(--muted);
-  text-align: center;
-  margin-top: 24px;
-  font-size: 11px;
-  letter-spacing: 0.09em;
+.app-update {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+}
+.app-update .attribution {
+  color: var(--soft);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.app-update b {
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: 0.025em;
+}
+.update-status {
+  font-size: 13px;
+  color: var(--soft);
+}
+.app-update button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  border: 1px solid #ffe2ce40;
+  background: linear-gradient(155deg, #fff2e616, #fff2e608);
+  font-size: 14px;
+}
+.app-update button svg.lucide {
+  width: 16px;
+  height: 16px;
 }
 .backup-summary {
   padding: 9px 0;

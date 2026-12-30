@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArchiveRestore, Check, ChevronRight, Download, FileArchive, Share, Volume2 } from 'lucide-react'
-import { version } from '../package.json'
+import { AppUpdate } from './AppUpdate'
 import { type Collection, dateText, db, failure } from './model'
 import { Busy, ErrorLine, Picture, Sheet, useObjectURL } from './ui'
 import { getSound } from './cameraFeedback'
@@ -313,7 +313,7 @@ export function Storage({ initial, close }: { initial?: Collection; close: () =>
             快门声<span>{sound ? '开' : '关'}</span>
           </button>
           <ErrorLine error={error} />
-          <div className="attribution">STILL HERE　v{version}</div>
+          <AppUpdate />
         </>
       )}
       {step === 'choose' && (
