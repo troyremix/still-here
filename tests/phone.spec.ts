@@ -72,7 +72,7 @@ async function videoFixture(p: Page) {
       },
     })
   })
-  await p.goto('./')
+  await p.goto('./?classic=1')
 }
 async function example(p: Page) {
   await tap(p, '设置')
@@ -379,7 +379,7 @@ test('a one-frame preview can recover twice on the same stream before enabling t
   browserName,
 }) => {
   if (browserName === 'webkit') await p.context().grantPermissions(['camera'])
-  await p.goto('./')
+  await p.goto('./?classic=1')
   const stats = await p.evaluateHandle(() => {
     const state = { bindings: [] as MediaStream[], frames: [] as number[], opens: 0, readyTooSoon: false }
     const open = MediaDevices.prototype.getUserMedia

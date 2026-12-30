@@ -200,15 +200,20 @@ export async function cleanInterruptedImports() {
   for (const id of old) await discardPending(id)
 }
 
-export async function saveFrame(book: Book, frame: Frame, asset: Asset, editing: boolean) {
+export async function saveFrame(book: Book, frame: Frame, asset: Asset, mode: 'create' | 'append' | 'edit') {
+  const editing = mode === 'edit'
   const data = await encodeAsset(asset)
   await db.transaction('rw', db.books, db.frames, db.originals, db.thumbs, async () => {
     const previous = await db.books.get(book.id)
     if ((editing && !(await db.frames.get(frame.id))) || (!previous && book.baseId))
       throw new Error('摄影书已变更，请重新打开')
+    // Adding a photo must not revert newer edits from a concurrent tab.
+    if (previous && mode === 'append' && (previous.archived || previous.ratio !== book.ratio))
+      throw new Error('记录已变更，请重新选择照片')
+    const source = previous && mode === 'append' ? previous : book
     const current: Book = {
-      ...book,
-      baseId: book.baseId || frame.id,
+      ...source,
+      baseId: source.baseId || frame.id,
       updated: Date.now(),
       unexported: (previous?.unexported || 0) + Number(!editing),
     }

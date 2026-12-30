@@ -1,9 +1,114 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#324c3c"/>
-  <g fill="none" stroke="#fcfbf3" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="118" y="130" width="219" height="214" rx="28" transform="rotate(-9 226 232)"/>
-    <rect x="180" y="178" width="212" height="210" rx="28" fill="#324c3c"/>
-    <path d="M181 317q56-69 110-20t99-6"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <title>照旧 · Still Here</title>
+  <defs>
+    <radialGradient id="velvet" cx=".69" cy=".13" r=".96">
+      <stop stop-color="#72041a"/>
+      <stop offset=".55" stop-color="#480513"/>
+      <stop offset="1" stop-color="#24020a"/>
+    </radialGradient>
+    <filter id="pile" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".36" numOctaves="2" seed="9"/>
+      <feColorMatrix values="1.6 0 0 0 -.4   .2 0 0 0 -.07   .3 0 0 0 -.06   0 0 0 0 .20"/>
+    </filter>
+    <radialGradient id="shadow">
+      <stop offset=".7" stop-color="#100003"/>
+      <stop offset=".84" stop-color="#100003" stop-opacity=".93"/>
+      <stop offset="1" stop-color="#160008" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fffcf6"/>
+      <stop offset=".4" stop-color="#c3bab4"/>
+      <stop offset=".52" stop-color="#6a5f5a"/>
+      <stop offset=".72" stop-color="#f4eeea"/>
+      <stop offset="1" stop-color="#6d635c"/>
+    </linearGradient>
+    <linearGradient id="glint" x2=".25" y2="1">
+      <stop stop-color="#fffaf4" stop-opacity=".42"/>
+      <stop offset=".45" stop-color="#fff9f5" stop-opacity="0"/>
+      <stop offset="1" stop-color="#361e1a" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="enamel" x2="0" y2="1">
+      <stop stop-color="#d53210"/>
+      <stop offset=".16" stop-color="#ff5730"/>
+      <stop offset=".48" stop-color="#c42b0d"/>
+      <stop offset=".85" stop-color="#ed4216"/>
+      <stop offset="1" stop-color="#b32a0d"/>
+    </linearGradient>
+    <radialGradient id="lacquer">
+      <stop offset=".941" stop-color="#4e170e" stop-opacity=".8"/>
+      <stop offset=".962" stop-color="#912312" stop-opacity=".18"/>
+      <stop offset=".977" stop-color="#ffb491" stop-opacity=".46"/>
+      <stop offset=".984" stop-color="#ff7e45" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#4c1008" stop-opacity=".77"/>
+    </radialGradient>
+    <linearGradient id="bevel" x2="0" y2="1">
+      <stop stop-color="#fffefa"/>
+      <stop offset=".1" stop-color="#e0dbd9"/>
+      <stop offset=".56" stop-color="#a59c95"/>
+      <stop offset=".85" stop-color="#c1bab8"/>
+      <stop offset="1" stop-color="#635752"/>
+    </linearGradient>
+    <radialGradient id="dish" cx=".53" cy="1.04" r="1.06">
+      <stop stop-color="#fff"/>
+      <stop offset=".22" stop-color="#efeeee"/>
+      <stop offset=".57" stop-color="#b7b4b2"/>
+      <stop offset=".85" stop-color="#8e8987"/>
+      <stop offset="1" stop-color="#544e4b"/>
+    </radialGradient>
+    <radialGradient id="lip">
+      <stop offset=".81" stop-color="#f7f3eb" stop-opacity="0"/>
+      <stop offset=".97" stop-color="#f7f3eb" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fffbf6" stop-opacity=".5"/>
+    </radialGradient>
+    <filter id="satin" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="1"/>
+      <feColorMatrix values="1 0 0 0 0   1 0 0 0 0   1 0 0 0 0   0 0 0 0 .09"/>
+    </filter>
+    <clipPath id="cap"><circle r="151"/></clipPath>
+    <g id="facet">
+      <path fill="#fffefc" d="M-6.3 0L0-6.6 6.3 0 0 1Z"/>
+      <path fill="#bcb7b3" d="M-6.3 0L0 0 0 6.6Z"/>
+      <path fill="#635e5a" d="M6.3 0L0 0 0 6.6Z"/>
+    </g>
+    <g id="pair">
+      <use xlink:href="#facet" y="-188"/>
+      <use xlink:href="#facet" y="-178" transform="rotate(2)"/>
+    </g>
+    <g id="teeth">
+      <use xlink:href="#pair"/>
+      <use xlink:href="#pair" transform="rotate(4)"/>
+      <use xlink:href="#pair" transform="rotate(8)"/>
+      <use xlink:href="#pair" transform="rotate(12)"/>
+      <use xlink:href="#pair" transform="rotate(16)"/>
+    </g>
+    <g id="arc">
+      <use xlink:href="#teeth"/>
+      <use xlink:href="#teeth" transform="rotate(20)"/>
+      <use xlink:href="#teeth" transform="rotate(40)"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" fill="url(#velvet)"/>
+  <rect width="512" height="512" filter="url(#pile)"/>
+  <g transform="translate(256 256)">
+    <circle cy="19" r="239" fill="url(#shadow)"/>
+    <circle cy="6" r="197" fill="#271719"/>
+    <circle r="197" fill="url(#edge)"/>
+    <circle r="194.5" fill="#312c29"/>
+    <use xlink:href="#arc"/>
+    <use xlink:href="#arc" transform="rotate(60)"/>
+    <use xlink:href="#arc" transform="rotate(120)"/>
+    <use xlink:href="#arc" transform="rotate(180)"/>
+    <use xlink:href="#arc" transform="rotate(240)"/>
+    <use xlink:href="#arc" transform="rotate(300)"/>
+    <circle r="195" fill="url(#glint)"/>
+    <circle r="172" fill="url(#edge)"/>
+    <circle r="169" fill="#30150e"/>
+    <circle r="166" fill="url(#enamel)"/>
+    <circle r="166" fill="url(#lacquer)"/>
+    <circle r="158" fill="#65220e"/>
+    <circle r="156" fill="url(#bevel)"/>
+    <circle r="151" fill="url(#dish)"/>
+    <circle r="151" fill="url(#lip)"/>
+    <rect x="-151" y="-151" width="302" height="302" clip-path="url(#cap)" filter="url(#satin)"/>
   </g>
-  <circle cx="321" cy="249" r="26" fill="#e9b574"/>
 </svg>

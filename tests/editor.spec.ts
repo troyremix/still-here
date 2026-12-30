@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { button, expect, setFile, tap, test, getFile, first } from './support'
 
 test('orientation, EXIF wall time, browser back, editing and byte-exact original', async ({ page: p }) => {
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await setFile(p, '从相册导入', 'tests/fixtures/rotated.jpg')
   await expect(p.getByLabel('拍摄时间')).toHaveValue('2022-09-15T07:12')
   await expect(p.locator('.edit-hint')).toContainText('180 × 240')
@@ -85,7 +85,7 @@ test('add local marks while shooting, retain them and handle a background interr
 test('phone and desktop layouts keep the main actions on screen without horizontal scrolling', async ({
   page: p,
 }) => {
-  await p.goto('./')
+  await p.goto('./?classic=1')
   // The app first opens IndexedDB to decide between the cover and the shelf.
   const actions = p.locator('.welcome .start-actions')
   await expect(actions).toBeVisible()

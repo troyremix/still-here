@@ -14,6 +14,7 @@ import {
 } from './model'
 import { readDraft, asset } from './imaging'
 import { AppContext, type Actions, type Popup, Busy, ErrorLine, IconButton, useLatest } from './ui'
+import { Studio } from './Studio'
 import { Welcome } from './Welcome'
 import { Library, Manage } from './Library'
 import { Editor } from './Editor'
@@ -21,8 +22,10 @@ import { CameraView } from './Camera'
 import { Album } from './Album'
 import { Panel, BackupPanel } from './Panels'
 
+const classic = new URLSearchParams(location.search).get('classic') === '1'
 type Base =
-  | { page: 'home' | 'welcome' | 'books' | 'archive' }
+  | { page: 'home'; bookId?: string; selected?: string }
+  | { page: 'welcome' | 'books' | 'archive' }
   | { page: 'album'; bookId: string; selected?: string; pair?: boolean; notice?: boolean }
 type Target = {
   bookId?: string
@@ -45,7 +48,7 @@ function path(base: Base) {
   return base.page === 'album'
     ? '#book/' + base.bookId
     : base.page === 'home'
-      ? location.pathname
+      ? location.pathname + location.search
       : '#' + base.page
 }
 
@@ -104,8 +107,9 @@ export default function App() {
   }, [view])
   useEffect(() => {
     const color = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')
-    if (color) color.content = flow?.page === 'camera' ? '#101310' : '#f7f5ef'
-    document.documentElement.classList.toggle('is-camera', flow?.page === 'camera')
+    const studio = !classic && !flow && base.page === 'home'
+    if (color) color.content = studio ? '#24040b' : flow?.page === 'camera' ? '#101310' : '#f7f5ef'
+    document.documentElement.classList.toggle('is-camera', studio || flow?.page === 'camera')
     window.scrollTo(0, 0)
   }, [base, flow?.page])
   useEffect(() => {
@@ -189,7 +193,7 @@ export default function App() {
     }
   }
   const app: Actions = {
-    home: () => navigate({ page: 'welcome' }),
+    home: () => navigate({ page: classic ? 'welcome' : 'home' }),
     shelf: (archived = false) => navigate({ page: archived ? 'archive' : 'books' }),
     album: (book, selected, pair) => {
       const notice = !!selected && !book.baseId
@@ -197,7 +201,10 @@ export default function App() {
       navigate({ page: 'album', bookId: book.id, selected, pair, notice })
     },
     popup: (name) => setDialog(name),
-    shoot: (book, topic) => capture({ page: 'camera', bookId: book?.id, topic }),
+    shoot: (book, topic, selected) =>
+      classic || topic
+        ? capture({ page: 'camera', bookId: book?.id, topic })
+        : navigate({ page: 'home', bookId: book?.id, selected }),
     importPhoto: (book, topic, referenceId) => {
       intent.current = { bookId: book?.id, topic, referenceId }
       close()
@@ -252,7 +259,17 @@ export default function App() {
         />
       )
     }
-    if (!result) return <Busy label="正在翻开摄影书…" />
+    if (!result) return <Busy label="正在打开…" />
+    if (!classic && base.page === 'home')
+      return (
+        <Studio
+          items={list}
+          initialBookId={base.bookId}
+          initialFrameId={base.selected}
+          storageError={result.error}
+          blocked={!!dialog || busy}
+        />
+      )
     if (base.page === 'album') {
       const collection = find(base.bookId)
       if (collection)

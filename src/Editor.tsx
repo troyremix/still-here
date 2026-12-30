@@ -299,7 +299,12 @@ export function Editor({
           next.outline = false
         }
       }
-      await saveFrame(next, frame, { id: frame.id, original: draft.original, thumb }, !!editing)
+      await saveFrame(
+        next,
+        frame,
+        { id: frame.id, original: draft.original, thumb },
+        editing ? 'edit' : 'create',
+      )
       if (draft.camera && draft.facing)
         rememberCamera(book.id, { facing: draft.facing, deviceId: draft.deviceId })
       if (!collection) void navigator.storage?.persist?.().catch(() => {})

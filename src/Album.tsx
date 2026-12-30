@@ -354,7 +354,7 @@ export function Album({
           )}
           <div className="album-buttons">
             {!book.archived && (
-              <button className="btn primary" onClick={() => app.shoot(book)}>
+              <button className="btn primary" onClick={() => app.shoot(book, undefined, current.id)}>
                 <Camera />
                 再拍一张
               </button>

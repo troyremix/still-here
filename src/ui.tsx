@@ -33,7 +33,7 @@ export interface Actions {
   shelf: (archived?: boolean) => void
   album: (book: Book, selected?: string, pair?: boolean) => void
   popup: (name: Popup) => void
-  shoot: (book?: Book, topic?: string) => void
+  shoot: (book?: Book, topic?: string, selected?: string) => void
   importPhoto: (book?: Book, topic?: string, referenceId?: string) => void
   edit: (book: Book, frame: Frame) => void
   manage: (book: Book) => void
@@ -271,6 +271,7 @@ export function Picture({
   style,
   hold = false,
   small = false,
+  onDecoded,
 }: {
   frame: Frame
   look?: Look
@@ -279,7 +280,9 @@ export function Picture({
   style?: CSSProperties
   hold?: boolean
   small?: boolean
+  onDecoded?: (loaded: boolean) => void
 }) {
+  const notify = useLatest(onDecoded)
   const ref = useRef<HTMLDivElement>(null)
   const stable = useRef<string>('')
   const [seen, setSeen] = useState(!hold)
@@ -317,18 +320,20 @@ export function Picture({
         ref.current.replaceChildren(img)
         if (stable.current) URL.revokeObjectURL(stable.current)
         stable.current = url
+        notify.current?.(true)
       })
       .catch(() => {
         if (!cancelled) {
           ref.current?.replaceChildren()
           setError(true)
+          notify.current?.(false)
         }
       })
     return () => {
       cancelled = true
       if (url && stable.current !== url) URL.revokeObjectURL(url)
     }
-  }, [frame, look, alt, seen, small])
+  }, [frame, look, alt, seen, small, notify])
   useEffect(
     () => () => {
       if (stable.current) URL.revokeObjectURL(stable.current)

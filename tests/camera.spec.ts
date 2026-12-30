@@ -6,7 +6,7 @@ test('real media API with a virtual camera, timer, format and stream teardown', 
   browserName,
 }) => {
   if (browserName === 'webkit') await p.context().grantPermissions(['camera'])
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await tap(p, '开始拍摄')
   await expect(button(p, '拍摄')).toBeEnabled()
   const track = await p

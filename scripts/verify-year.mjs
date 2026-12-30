@@ -94,7 +94,9 @@ async function verify(engine, base, zip) {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     await context.setOffline(true)
     await page.reload()
+    await page.locator('.studio').waitFor()
     await tap('设置')
+    await tap('存储与备份')
     const version = JSON.parse(await readFile('package.json', 'utf8')).version
     assert(
       (await page.locator('.attribution').filter({ hasText: 'STILL HERE' }).innerText()).endsWith(
@@ -162,8 +164,31 @@ async function verify(engine, base, zip) {
     const path = await (await download).path()
     const backup = Date.now() - backupStart
     await compare(path)
+
+    // One recent reference per record, all 365 dates available on demand.
+    await page.goto(base)
+    await page.locator('.studio').waitFor()
+    await tap('复拍')
+    const recent = page.getByRole('region', { name: '最近' }).getByRole('button', { name: /^复拍 / })
+    await recent.first().waitFor()
+    assert.equal(await recent.count(), 1)
+    assert.match(await recent.getAttribute('aria-label'), /2025\.12\.31/)
+    await tap('全部')
+    const choices = page.getByRole('dialog', { name: '全部照片' }).getByRole('button', { name: /^复拍 / })
+    await choices.first().locator('img').waitFor()
+    assert.equal(await choices.count(), 365)
+    assert((await choices.locator('img').count()) < 80, '复拍缩略图应按需载入')
+    await choices.last().scrollIntoViewIfNeeded()
+    await choices.last().locator('img').waitFor()
+    assert.match(await choices.last().getAttribute('aria-label'), /2025\.01\.01/)
+    await choices.last().click()
+    await page.locator('.studio-ghost img').waitFor({ state: 'attached' })
     assert.deepEqual(errors, [])
-    console.log(engine.name(), '全年原片和元数据核对通过，耗时单位为毫秒', { restore, reopen, backup })
+    console.log(engine.name(), '全年原片、元数据和复拍选图核对通过，耗时单位为毫秒', {
+      restore,
+      reopen,
+      backup,
+    })
   } finally {
     await browser.close()
   }

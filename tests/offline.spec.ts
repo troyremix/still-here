@@ -6,7 +6,7 @@ test('first load caches all local assets and a cold reload works offline', async
   p.on('request', (r) => {
     if (/^https?:/.test(r.url())) origins.add(new URL(r.url()).origin)
   })
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await tap(p, '设置')
   await expect(p.locator('.settings-copy')).toContainText('离线资源已就绪', { timeout: 15000 })
   await tap(p, '关闭')
@@ -50,7 +50,7 @@ test('camera denial, unreadable file, retry and import', async ({ page: p }) => 
       value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')),
     })
   })
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await tap(p, '开始拍摄')
   await expect(p.locator('.camera-info h2')).toHaveText('相机权限未开启')
   await tap(p, '重新开启相机')
@@ -81,7 +81,7 @@ test('install metadata, images, service worker and cached documents stay inside 
     if (request.url().startsWith('http') && !request.url().startsWith(baseURL!)) unscoped.add(request.url())
   })
   await page.goto('./')
-  await expect(page.locator('.welcome')).toBeVisible()
+  await expect(page.locator('.studio')).toBeVisible()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   const result = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready

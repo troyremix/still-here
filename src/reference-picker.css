@@ -1,0 +1,202 @@
+.reference-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.reference-dismiss {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.reference-tray {
+  position: absolute;
+  inset: auto 0 0;
+  margin-inline: auto;
+  max-width: 700px;
+  color: #fff9f5;
+  border-radius: 14px 14px 0 0;
+  background: rgb(34 4 10 / 89%);
+  box-shadow: inset 0 1px #ffffff26;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  animation: enter 0.18s ease-out;
+}
+.reference-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 16px 10px;
+}
+.reference-heading h2,
+.reference-heading button,
+.reference-month h3 {
+  font: 500 16px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+}
+.reference-heading button,
+.reference-empty button,
+.reference-import,
+.reference-sheet-import {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.reference-heading button svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+.reference-strip {
+  display: flex;
+  gap: 6px;
+  padding: 0 13px 11px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 13px;
+  scroll-snap-type: x proximity;
+}
+.reference-strip::-webkit-scrollbar {
+  display: none;
+}
+.reference-strip > button {
+  flex: 0 0 clamp(64px, 22vw, 106px);
+  aspect-ratio: 1;
+  scroll-snap-align: start;
+  border-radius: 6px;
+}
+.reference-import {
+  flex-direction: column;
+  border: 1px solid #fff5;
+  background: #fff1;
+  font-size: 13px;
+}
+.reference-empty {
+  padding: 20px 12px 10px;
+  text-align: center;
+  font-size: 15px;
+}
+.reference-empty p {
+  color: #e7cece;
+  font-size: 14px;
+}
+.reference-empty button {
+  margin-inline: auto;
+  padding-inline: 12px;
+}
+.reference-choice {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  aspect-ratio: 1;
+  background: #48232b;
+}
+.reference-choice .picture {
+  position: absolute;
+  inset: 0;
+  --muted: #f7d6d8;
+}
+.reference-choice .picture img {
+  object-fit: cover;
+}
+.reference-choice[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid white;
+  border-radius: inherit;
+  box-shadow: inset 0 0 2px #0009;
+}
+.reference-choice svg.lucide {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px;
+  border-radius: 50%;
+  stroke-width: 3;
+  background: #920f25;
+  box-shadow: 0 0 0 1px white;
+}
+.reference-overlay button:focus-visible,
+.reference-sheet button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+dialog.sheet.reference-sheet {
+  width: min(100%, 700px);
+  height: min(75dvh, 800px);
+  margin: auto auto 0;
+  border-radius: 25px 25px 0 0;
+  color: #fff9f5;
+  background: linear-gradient(110deg, #310b11, #21060a 48%, #29080e);
+  color-scheme: dark;
+}
+.reference-sheet::backdrop {
+  background: #12000530;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.reference-sheet .sheet-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 10px var(--safe-right) 0 var(--safe-left);
+}
+.reference-sheet .sheet-top {
+  position: relative;
+  margin: 0;
+  padding-inline: 54px;
+  min-height: 44px;
+  justify-content: center;
+}
+.reference-sheet .sheet-top h2 {
+  font: 550 17px/1.35 var(--sans);
+  letter-spacing: 0.025em;
+}
+.reference-sheet .sheet-top .icon-btn {
+  position: absolute;
+  right: 6px;
+  color: inherit;
+}
+.reference-sheet-import {
+  position: absolute;
+  top: 10px;
+  left: calc(6px + var(--safe-left));
+}
+.reference-months {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 9px calc(14px + var(--safe-bottom));
+}
+.reference-month + .reference-month {
+  margin-top: 15px;
+}
+.reference-month h3 {
+  margin: 5px 8px 7px;
+}
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.reference-grid .reference-choice {
+  width: 100%;
+  border-radius: 2px;
+}
+@media (min-width: 560px) {
+  .reference-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-height: 500px) {
+  .reference-strip > button {
+    flex-basis: clamp(55px, 17dvh, 80px);
+  }
+  dialog.sheet.reference-sheet {
+    height: min(90dvh, calc(100dvh - var(--safe-top)));
+  }
+}

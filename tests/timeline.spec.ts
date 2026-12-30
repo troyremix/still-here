@@ -4,7 +4,7 @@ import { button, expect, setFile, tap, test } from './support'
 test('scrub a 100-day portrait book, hold, play, inspect a comparison, manage and archive', async ({
   page: p,
 }) => {
-  await p.goto('./')
+  await p.goto('./?classic=1')
   const photos = await p.evaluate(() => {
     const c = document.createElement('canvas')
     c.width = 210

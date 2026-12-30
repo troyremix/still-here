@@ -1,6 +1,7 @@
 // Serve two releases on the same loopback origin. Each engine uses a new
 // disposable browser profile. The only photos here are the public demo ZIP.
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -101,6 +102,13 @@ async function checkEntry(page, updated) {
   assert(src && index.includes('src="' + src + '"'), '浏览器载入了其他版本的应用入口。' + src)
   return src
 }
+async function untilReady(check) {
+  const deadline = Date.now() + 45000
+  while (!(await check())) {
+    assert(Date.now() < deadline, '新版离线缓存未按时就绪')
+    await delay(150)
+  }
+}
 async function verify(engine) {
   current = false
   const browser = await engine.launch({
@@ -123,6 +131,7 @@ async function verify(engine) {
     const oldEntry = await checkEntry(old, false)
     await old.waitForFunction(() => !!navigator.serviceWorker.controller)
     await tap('设置')
+    if (await old.locator('.studio').count()) await tap('存储与备份')
     await tap('从备份恢复')
     const pick = old.waitForEvent('filechooser')
     await tap('选择备份文件')
@@ -142,17 +151,33 @@ async function verify(engine) {
       const sw = await navigator.serviceWorker.ready
       await sw.update()
     })
-    await old.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting)
+    await untilReady(() =>
+      old.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state === 'installed'),
+    )
     console.log(engine.name() + ' 关闭旧版后重新打开原地址…')
     // Inspect worker activation from outside the app's scope. Opening a
     // new client too early can keep the old service worker in control.
     const app = await context.newPage()
     await app.goto(new URL('/', base).href)
     await old.close()
-    await app.waitForFunction(async (scope) => {
-      const registration = await navigator.serviceWorker.getRegistration(scope)
-      return registration?.active?.state === 'activated' && !registration.waiting && !registration.installing
-    }, base)
+    // An activated registration can briefly refer to the previous worker.
+    // Resolve each async browser check before deciding to navigate.
+    const nextEntry = file(true, 'index.html')
+      .toString()
+      .match(/src="([^"]*\/assets\/index-[^"]+\.js)"/)?.[1]
+    assert(nextEntry)
+    await untilReady(() =>
+      app.evaluate(
+        async ({ scope, entry }) => {
+          const registration = await navigator.serviceWorker.getRegistration(scope)
+          if (registration?.active?.state !== 'activated' || registration.waiting || registration.installing)
+            return false
+          const doc = await caches.match(new URL('index.html', scope), { ignoreSearch: true })
+          return !!doc && (await doc.text()).includes(entry)
+        },
+        { scope: base, entry: nextEntry },
+      ),
+    )
     await app.goto(link)
     const newEntry = await checkEntry(app, true)
     console.log(engine.name() + ' 已核对入口 ' + oldEntry + ' → ' + newEntry)
@@ -165,12 +190,26 @@ async function verify(engine) {
     await app.locator('.album-image img').waitFor()
     await app.waitForFunction(() => document.querySelectorAll('.contact-strip img').length === 4)
     assert.deepEqual(await app.evaluate(snapshot), before)
+
+    // A restored record must also be available from the new offline camera.
+    // Selecting a reference requires no camera permission or database writes.
+    await app.goto(base)
+    await checkEntry(app, true)
+    await app.locator('.studio').waitFor()
+    await app.getByRole('button', { name: '复拍', exact: true }).click()
+    const recent = app.getByRole('region', { name: '最近' }).getByRole('button', { name: /^复拍 / })
+    await recent.first().waitFor()
+    assert.equal(await recent.count(), 1)
+    assert.match(await recent.getAttribute('aria-label'), /2026\.01\.24/)
+    await recent.click()
+    await app.locator('.studio-ghost img').waitFor({ state: 'attached' })
+    assert.deepEqual(await app.evaluate(snapshot), before)
     assert.deepEqual(errors, [])
     console.log(
       engine.name() +
         ' 从 ' +
         prior.slice(0, 7) +
-        ' 升级、重新打开和离线复查已通过。书籍、照片信息、参考点、原片和预览均一致。',
+        ' 升级、重开、离线复查和复拍选图已通过。书籍、照片信息、参考点、原片和预览均一致。',
     )
   } finally {
     await browser.close()

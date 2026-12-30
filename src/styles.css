@@ -3,6 +3,7 @@
 @import './welcome.css';
 @import './books.css';
 @import './capture.css';
+@import './studio.css';
 
 @font-face {
   font-family: StillSerif;

@@ -23,7 +23,7 @@ test('a late permission grant after closing the camera immediately releases its 
         }),
     })
   })
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await tap(p, '开始拍摄')
   await p.waitForFunction(() => 'pendingLens' in window)
   await expect(button(p, '拍摄')).toBeDisabled()
@@ -37,7 +37,7 @@ test('a late permission grant after closing the camera immediately releases its 
 test('an unreadable HEIC explains conversion and a failed last store write leaves an exportable draft', async ({
   page: p,
 }) => {
-  await p.goto('./')
+  await p.goto('./?classic=1')
   await setFile(p, '从相册导入', {
     name: 'IMG_005.HEIC',
     mimeType: '',
@@ -99,7 +99,7 @@ test('an unreadable HEIC explains conversion and a failed last store write leave
 test('the cover wipe tracks touches and keys, and a slow swipe changes dates without opening a dialog', async ({
   page: p,
 }) => {
-  await p.goto('./')
+  await p.goto('./?classic=1')
   const wipe = p.getByRole('slider', { name: '滑动对比' })
   await expect(wipe).toHaveValue('50')
   await expect(p.locator('.season-pair')).toContainText('224')

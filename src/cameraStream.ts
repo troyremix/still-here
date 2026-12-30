@@ -347,6 +347,7 @@ export function useCamera(initial: CameraChoice) {
       set({ status: 'loading' })
       rerun((n) => n + 1)
     },
+    chooseCamera: select,
     flip: () => select({ facing: actual.facing === 'user' ? 'environment' : 'user' }),
     select: (deviceId: string) => select({ facing: actual.facing, deviceId }),
   }

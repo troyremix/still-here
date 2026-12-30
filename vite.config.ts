@@ -24,8 +24,8 @@ export default defineConfig(({ mode }) => {
           start_url: base,
           scope: base,
           display: 'standalone',
-          background_color: '#f7f5ef',
-          theme_color: '#f7f5ef',
+          background_color: '#24040b',
+          theme_color: '#24040b',
           icons: [192, 512].map((n) => ({
             src: base + 'still-' + n + '.png',
             sizes: n + 'x' + n,
