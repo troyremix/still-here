@@ -260,6 +260,14 @@ GitHub Pages 发布成功。正式入口返回 HTTP 200，28 个静态文件和�
 - 用四张合成照片分别从 `68a00bb`（v1.1.1）和 `484cc19`（v1.2.0）升级到本版。两种引擎均通过联网重开、离线重开及从旧数据选图复拍的检查，原片、预览摘要和数据库元数据一致。另核对损坏 ZIP 中断恢复、导出原片字节、复拍参考重映射、100 天回看、归档与单张删除。
 - 本轮未运行 365 张压力测试，未使用真实 iPhone。手持稳定性、Safari 与主屏幕应用的行为、分享面板和实际镜头视野见[真机验收](DEVICE_QA.md)。
 
+### 1.3.0 正式发布
+
+[源码 ea0b131](https://github.com/troyremix/still-here/commit/ea0b131) · [发布 1f7fb05](https://github.com/troyremix/still-here/commit/1f7fb05) · [Pages 构建](https://github.com/troyremix/still-here/actions/runs/52706012411) · [打开相机](https://troyremix.github.io/still-here/) · [打开相册](https://troyremix.github.io/still-here/#photos)
+
+GitHub Pages 构建成功。正式网址返回 HTTP 200，`npm run verify:pages` 核对了 26 个静态文件，与本地发布构建逐字节一致。Chromium 和 WebKit 在隔离的临时环境访问正式域名，断网重开均显示 v1.3.0。导入四张合成照片，用虚拟相机滑入快门复拍，直接回看第五张，滑动与并排对比、生成导出预览、从兼容链接进入网格并按机位查看均通过。
+
+更新时联网进入应用，关闭所有旧页面和主屏幕应用后再从原入口打开。保留网站数据，可在「设置 → 存储与备份」底部确认版本。
+
 ## 后续记录模板
 
 每次涉及用户数据、构图、浏览器兼容或发布行为的修改，新增一个有日期的记录，并标注是否完成真机测试。
